@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>RouteIQ — Who are you?</title>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&display=swap"
+    rel="stylesheet" />
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #13131a;
+      --border: rgba(255, 255, 255, 0.07);
+      --text: #f0f0f5;
+      --muted: rgba(240, 240, 245, 0.45);
+      --driver-color: #f97316;
+      --passenger-color: #22d3ee;
+      --admin-color: #a78bfa;
+      --google-color: #ffffff;
+    }
+
+    html,
+    body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* background grid */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* glow blobs */
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(100px);
+      opacity: 0.12;
+      pointer-events: none;
+      z-index: 0;
+      animation: drift 12s ease-in-out infinite alternate;
+    }
+
+    .blob-1 {
+      width: 500px;
+      height: 500px;
+      background: var(--driver-color);
+      top: -100px;
+      left: -100px;
+      animation-delay: 0s;
+    }
+
+    .blob-2 {
+      width: 400px;
+      height: 400px;
+      background: var(--passenger-color);
+      bottom: -80px;
+      right: -80px;
+      animation-delay: -4s;
+    }
+
+    .blob-3 {
+      width: 300px;
+      height: 300px;
+      background: var(--admin-color);
+      top: 40%;
+      left: 40%;
+      animation-delay: -8s;
+    }
+
+    @keyframes drift {
+      from {
+        transform: translate(0, 0) scale(1);
+      }
+
+      to {
+        transform: translate(30px, 20px) scale(1.05);
+      }
+    }
+
+    /* main layout */
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      gap: 48px;
+    }
+
+    /* --- STEP 1: role selection container with centered column --- */
+    #step-role {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    /* header stays centered */
+    .header {
+      text-align: center;
+      width: 100%;
+    }
+
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .logo-icon {
+      width: 40px;
+      height: 40px;
+      background: linear-gradient(135deg, var(--driver-color), var(--passenger-color));
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+    }
+
+    .logo-text {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .header h1 {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(32px, 6vw, 56px);
+      font-weight: 800;
+      line-height: 1.1;
+      letter-spacing: -1.5px;
+      margin-bottom: 12px;
+    }
+
+    .header h1 span {
+      background: linear-gradient(90deg, var(--driver-color), var(--passenger-color));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .header p {
+      font-size: 16px;
+      color: var(--muted);
+      font-weight: 300;
+    }
+
+    /* cards container - already centered via flex */
+    .cards {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      justify-content: center;
+      width: 100%;
+      max-width: 860px;
+      margin-top: 28px;
+    }
+
+    .card {
+      flex: 1;
+      min-width: 220px;
+      max-width: 260px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 24px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+      animation: fadeUp 0.6s ease both;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .card:nth-child(1) {
+      animation-delay: 0.1s;
+    }
+
+    .card:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    .card:nth-child(3) {
+      animation-delay: 0.3s;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(24px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .card[data-role="driver"] {
+      --c: var(--driver-color);
+    }
+
+    .card[data-role="passenger"] {
+      --c: var(--passenger-color);
+    }
+
+    .card[data-role="admin"] {
+      --c: var(--admin-color);
+    }
+
+    .card::before {
+      background: radial-gradient(ellipse at top left, color-mix(in srgb, var(--c) 12%, transparent), transparent 70%);
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+      border-color: color-mix(in srgb, var(--c) 50%, transparent);
+      box-shadow: 0 20px 60px color-mix(in srgb, var(--c) 15%, transparent);
+    }
+
+    .card:hover::before {
+      opacity: 1;
+    }
+
+    .card.selected {
+      border-color: var(--c);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 20%, transparent),
+        0 24px 60px color-mix(in srgb, var(--c) 20%, transparent);
+    }
+
+    .card.selected::before {
+      opacity: 1;
+    }
+
+    .card-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--c) 15%, transparent);
+      border: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      margin-bottom: 18px;
+      transition: transform 0.2s ease;
+      user-select: none;
+    }
+
+    .card:hover .card-icon {
+      transform: scale(1.08);
+    }
+
+    .card-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--c);
+      margin-bottom: 8px;
+    }
+
+    .card-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 22px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .card-desc {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .card-check {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--c);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      opacity: 0;
+      transform: scale(0.5);
+      transition: opacity 0.2s, transform 0.2s;
+      color: #0a0a0f;
+    }
+
+    .card.selected .card-check {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* --- CONTINUE BUTTON - centered below cards with elegant spacing --- */
+    .btn-continue {
+      display: block;
+      margin-top: 48px;
+      margin-left: auto;
+      margin-right: auto;
+      padding: 14px 48px;
+      border: none;
+      border-radius: 12px;
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.3px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 0.3s cubic-bezier(0.2, 0.9, 0.4, 1.1), transform 0.3s ease, box-shadow 0.2s;
+      width: fit-content;
+      min-width: 200px;
+      text-align: center;
+    }
+
+    .btn-continue.visible {
+      opacity: 1;
+      pointer-events: all;
+      transform: translateY(0);
+    }
+
+    .btn-continue:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    .btn-continue:active {
+      transform: translateY(1px);
+    }
+
+    /* role-specific colors for continue + login */
+    [data-active="driver"] .btn-continue,
+    [data-active="driver"] .btn-login {
+      background: var(--driver-color);
+      color: #fff;
+    }
+
+    [data-active="passenger"] .btn-continue,
+    [data-active="passenger"] .btn-login {
+      background: var(--passenger-color);
+      color: #0a0a0f;
+    }
+
+    [data-active="admin"] .btn-continue,
+    [data-active="admin"] .btn-login {
+      background: var(--admin-color);
+      color: #fff;
+    }
+
+    /* login panel styles */
+    .login-box {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 32px;
+      animation: fadeUp 0.4s ease both;
+    }
+
+    .login-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .login-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 24px;
+    }
+
+    .login-sub span {
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-bottom: 6px;
+      letter-spacing: 0.3px;
+    }
+
+    .field input {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      outline: none;
+      transition: border-color 0.2s, background-color 0.2s;
+    }
+
+    .field input::placeholder {
+      color: rgba(240, 240, 245, 0.25);
+    }
+
+    .field input:focus {
+      border-color: rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .field input:-webkit-autofill {
+      -webkit-box-shadow: 0 0 0 30px #13131a inset;
+      -webkit-text-fill-color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-login {
+      width: 100%;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Syne', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 6px;
+      transition: opacity 0.2s, transform 0.15s, box-shadow 0.15s;
+      letter-spacing: 0.3px;
+    }
+
+    .btn-login:hover {
+      opacity: 0.88;
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    .btn-login:active {
+      transform: translateY(0);
+    }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 18px 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .divider::before,
+    .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .btn-google {
+      width: 100%;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: background 0.2s, transform 0.15s, border-color 0.2s;
+    }
+
+    .btn-google:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.15);
+      transform: translateY(-1px);
+    }
+
+    .btn-google svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .back-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 13px;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0;
+      margin-bottom: 20px;
+      transition: color 0.2s;
+    }
+
+    .back-btn:hover {
+      color: var(--text);
+    }
+
+    /* step visibility management */
+    #step-login {
+      display: none;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+
+    /* responsive: stacked cards, button remains centered */
+    @media (max-width: 540px) {
+      .cards {
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+      }
+
+      .card {
+        max-width: 100%;
+        width: 100%;
+      }
+
+      .wrapper {
+        padding: 24px 16px;
+        gap: 32px;
+      }
+
+      .btn-continue {
+        margin-top: 40px;
+        padding: 12px 36px;
+        min-width: 180px;
+      }
+
+      .login-box {
+        padding: 24px;
+      }
+    }
+
+    /* focus accessibility */
+    button:focus-visible,
+    input:focus-visible,
+    .card:focus-visible {
+      outline: 2px solid rgba(255, 255, 255, 0.5);
+      outline-offset: 2px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+
+  <div class="wrapper" id="app">
+
+    <!-- STEP 1: Role selection with centered layout -->
+    <div id="step-role">
+      <div class="header">
+        <div class="logo">
+          <div class="logo-icon">🗺️</div>
+          <span class="logo-text">RouteIQ</span>
+        </div>
+        <h1>Who are <span>you?</span></h1>
+        <p>Select your role to continue</p>
+      </div>
+
+      <div class="cards">
+        <div class="card" data-role="driver" onclick="selectRole('driver')" tabindex="0" role="button" aria-pressed="false" aria-label="Select Driver role">
+          <div class="card-check">✓</div>
+          <div class="card-icon">🚌</div>
+          <div class="card-tag">Field</div>
+          <div class="card-title">Driver</div>
+          <div class="card-desc">Navigate routes, receive assignments, and track your trips in real time.</div>
+        </div>
+
+        <div class="card" data-role="passenger" onclick="selectRole('passenger')" tabindex="0" role="button" aria-pressed="false" aria-label="Select Passenger role">
+          <div class="card-check">✓</div>
+          <div class="card-icon">🧍</div>
+          <div class="card-tag">Commuter</div>
+          <div class="card-title">Passenger</div>
+          <div class="card-desc">Scan QR codes, track your bus live, and get notified when it's close.</div>
+        </div>
+
+        <div class="card" data-role="admin" onclick="selectRole('admin')" tabindex="0" role="button" aria-pressed="false" aria-label="Select Admin role">
+          <div class="card-check">✓</div>
+          <div class="card-icon">🖥️</div>
+          <div class="card-tag">Operations</div>
+          <div class="card-title">Admin</div>
+          <div class="card-desc">Monitor the full fleet, view analytics, and manage routes and drivers.</div>
+        </div>
+      </div>
+
+      <!-- Continue button placed exactly below cards, centered horizontally -->
+      <button class="btn-continue" id="continueBtn" onclick="goToLogin()" aria-label="Continue to login">
+        Continue →
+      </button>
+    </div>
+
+    <!-- STEP 2: Login form -->
+    <div id="step-login">
+      <div class="login-box">
+        <button class="back-btn" onclick="goBack()">← Back</button>
+        <div class="login-title" id="loginTitle">Sign in</div>
+        <div class="login-sub" id="loginSub">Signing in as <span id="roleLabel">—</span></div>
+
+        <div class="field">
+          <label for="email">Email address</label>
+          <input type="email" id="email" placeholder="you@example.com" autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="password" id="password" placeholder="••••••••" autocomplete="current-password" />
+        </div>
+
+        <button class="btn-login" onclick="handleLogin()">Sign in</button>
+
+        <div class="divider">or</div>
+
+        <button class="btn-google" onclick="handleGoogle()">
+          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+            <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05" />
+            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+          </svg>
+          Continue with Google
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let selectedRole = null;
+
+    const roleNames = {
+      driver: 'Driver',
+      passenger: 'Passenger',
+      admin: 'Admin'
+    };
+
+    const roleRedirects = {
+      driver: './driver.html',
+      passenger: './booking.html',
+      admin: './driver.html'
+    };
+
+    function selectRole(role) {
+      selectedRole = role;
+
+      // update cards UI and ARIA
+      document.querySelectorAll('.card').forEach(c => {
+        const isSelected = c.dataset.role === role;
+        c.classList.toggle('selected', isSelected);
+        c.setAttribute('aria-pressed', isSelected);
+      });
+
+      // update global theme attribute for dynamic button colors
+      document.getElementById('app').dataset.active = role;
+
+      // show continue button with smooth appearance
+      const continueBtn = document.getElementById('continueBtn');
+      continueBtn.classList.add('visible');
+    }
+
+    function goToLogin() {
+      if (!selectedRole) return;
+
+      // toggle visibility: role panel hidden, login panel shown
+      const stepRole = document.getElementById('step-role');
+      const stepLogin = document.getElementById('step-login');
+      
+      stepRole.style.display = 'none';
+      stepLogin.style.display = 'flex';      // use flex to keep content centered
+
+      // dynamically update login text
+      document.getElementById('roleLabel').textContent = roleNames[selectedRole];
+      document.getElementById('loginTitle').textContent = `Sign in as ${roleNames[selectedRole]}`;
+      
+      // small UX: auto-focus on email field for smooth interaction
+      setTimeout(() => {
+        document.getElementById('email').focus();
+      }, 120);
+    }
+
+    function goBack() {
+      // switch back to role selection and ensure correct flex layout
+      const stepRole = document.getElementById('step-role');
+      const stepLogin = document.getElementById('step-login');
+      
+      stepLogin.style.display = 'none';
+      stepRole.style.display = 'flex';       // restore centered column layout
+      
+      // reset any leftover focus, but preserve selection
+    }
+
+    function handleLogin() {
+      // simple demo validation to showcase flow
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value.trim();
+      
+      if (!email || !password) {
+        alert(`⚠️ Please enter both email and password to sign in as ${roleNames[selectedRole]}.`);
+        return;
+      }
+      
+      // In a real application you would authenticate with your backend or Firebase
+      alert(`✨ Welcome ${roleNames[selectedRole]}!\nEmail: ${email}\nRedirecting to ${roleRedirects[selectedRole]}...`);
+      
+      // Uncomment actual redirect after integrating real auth:
+      // window.location.href = roleRedirects[selectedRole];
+    }
+
+    function handleGoogle() {
+      // mock for google authentication
+      alert(`🔐 Google OAuth flow for ${roleNames[selectedRole]} role. Implement your own OAuth logic here.`);
+      // For production: integrate Firebase Google Auth or OAuth2 pkce
+      // After success: window.location.href = roleRedirects[selectedRole];
+    }
+
+    // Keyboard navigation for role cards (accessibility)
+    document.querySelectorAll('.card').forEach(card => {
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectRole(card.dataset.role);
+        }
+      });
+    });
+
+    // ensure initial state: step-role visible as flex, continue button hidden until selection, login hidden
+    window.addEventListener('DOMContentLoaded', () => {
+      const stepRole = document.getElementById('step-role');
+      const stepLogin = document.getElementById('step-login');
+      stepRole.style.display = 'flex';
+      stepLogin.style.display = 'none';
+      // reset any leftover selected visual (if any)
+      selectedRole = null;
+      document.getElementById('app').dataset.active = '';
+      document.getElementById('continueBtn').classList.remove('visible');
+      document.querySelectorAll('.card').forEach(c => {
+        c.classList.remove('selected');
+        c.setAttribute('aria-pressed', 'false');
+      });
+    });
+  </script>
+</body>
+</html>

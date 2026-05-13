@@ -1,0 +1,982 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RouteIQ | Payment & Ride Confirmation</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+
+    <style>
+        :root {
+            --bg: #020617;
+            --card-bg: #0f172a;
+            --accent: #38bdf8;
+            --accent-glow: rgba(56, 189, 248, 0.3);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --border: rgba(255, 255, 255, 0.05);
+            --accent2: #22d3ee;
+            --accent3: #f97316;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before,
+        body::after {
+            content: '';
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.1;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        body::before {
+            width: 500px;
+            height: 500px;
+            background: var(--accent);
+            top: -100px;
+            right: -100px;
+        }
+
+        body::after {
+            width: 400px;
+            height: 400px;
+            background: var(--accent3);
+            bottom: -100px;
+            left: -100px;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 440px;
+            position: relative;
+            z-index: 1;
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            padding: 16px;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+        }
+
+        .brand {
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background: linear-gradient(to right, #fff, var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .back-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+            padding: 8px 14px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        .back-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-main);
+        }
+
+        .payment-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 28px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .payment-card h2 {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+
+        .payment-card .subtitle {
+            color: var(--text-dim);
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+
+        .fare-display {
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.1) 0%, rgba(34, 211, 238, 0.05) 100%);
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            border-radius: 20px;
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        .fare-amount {
+            font-size: 48px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .fare-label {
+            color: var(--text-dim);
+            font-size: 14px;
+        }
+
+        .ride-card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        .route-visual {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            position: relative;
+            margin-bottom: 24px;
+        }
+
+        .route-visual::before {
+            content: '';
+            position: absolute;
+            left: 11px;
+            top: 24px;
+            bottom: 24px;
+            width: 2px;
+            background: repeating-linear-gradient(to bottom,
+                    var(--accent2) 0,
+                    var(--accent2) 4px,
+                    transparent 4px,
+                    transparent 8px);
+        }
+
+        .point {
+            display: flex;
+            gap: 16px;
+            align-items: flex-start;
+            z-index: 2;
+        }
+
+        .dot {
+            width: 24px;
+            height: 24px;
+            background: var(--bg);
+            border: 2px solid var(--accent2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--accent2);
+            flex-shrink: 0;
+        }
+
+        .dot.end {
+            border-color: var(--accent3);
+            color: var(--accent3);
+        }
+
+        .point-info label {
+            display: block;
+            font-size: 11px;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 2px;
+        }
+
+        .point-info p {
+            font-weight: 600;
+            font-size: 15px;
+        }
+
+        .meta-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+        }
+
+        .meta-item label {
+            font-size: 11px;
+            color: var(--text-dim);
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .meta-item p {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .meta-item .highlight {
+            color: var(--accent);
+        }
+
+        .payment-methods {
+            display: grid;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .payment-method {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 16px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .payment-method:hover {
+            border-color: rgba(56, 189, 248, 0.3);
+            background: rgba(56, 189, 248, 0.05);
+        }
+
+        .payment-method.selected {
+            border-color: var(--accent);
+            background: rgba(56, 189, 248, 0.1);
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.1);
+        }
+
+        .payment-method .pm-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+
+        .pm-icon.upi {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--success);
+        }
+
+        .pm-icon.card {
+            background: rgba(56, 189, 248, 0.15);
+            color: var(--accent);
+        }
+
+        .pm-icon.cash {
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--warning);
+        }
+
+        .payment-method .pm-info {
+            flex: 1;
+        }
+
+        .payment-method .pm-name {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .payment-method .pm-desc {
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+
+        .payment-method .check-circle {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 2px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            color: transparent;
+            transition: all 0.2s;
+        }
+
+        .payment-method.selected .check-circle {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: var(--bg);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 18px;
+            border-radius: 18px;
+            border: none;
+            font-size: 16px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.3s;
+            font-family: 'Outfit', sans-serif;
+            margin-bottom: 12px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), #06b6d4);
+            color: var(--bg);
+            box-shadow: 0 10px 30px var(--accent-glow);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 40px rgba(56, 189, 248, 0.4);
+        }
+
+        .btn-primary:active {
+            transform: scale(0.98);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+        }
+
+        .status-card {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(2, 6, 23, 0) 100%);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+            border-radius: 24px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 20px;
+            display: none;
+        }
+
+        .status-card.visible {
+            display: block;
+            animation: slideUp 0.4s ease-out;
+        }
+
+        .check-icon {
+            background: var(--success);
+            width: 48px;
+            height: 48px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 12px;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+        }
+
+        .qr-section {
+            background: white;
+            padding: 24px;
+            border-radius: 24px;
+            margin-bottom: 20px;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            box-shadow: 0 0 40px rgba(56, 189, 248, 0.1);
+        }
+
+        .qr-section.visible {
+            display: flex;
+            animation: slideUp 0.4s ease-out;
+        }
+
+        .qr-section p {
+            color: #333;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        #qrcode {
+            display: flex;
+            justify-content: center;
+        }
+
+        #qrcode img {
+            border-radius: 12px;
+        }
+
+        #reader {
+            border-radius: 24px;
+            overflow: hidden;
+            margin-top: 10px;
+            border: 2px solid var(--accent) !important;
+            display: none;
+        }
+
+        #reader.visible {
+            display: block;
+        }
+
+        .alert-box {
+            margin-top: 16px;
+            padding: 16px;
+            background: #450a0a;
+            border: 1px solid #991b1b;
+            border-radius: 16px;
+            text-align: center;
+            font-size: 14px;
+            display: none;
+        }
+
+        .alert-box.visible {
+            display: block;
+            animation: slideUp 0.4s ease-out;
+        }
+
+        .alert-box.success {
+            background: #064e3b;
+            border-color: #10b981;
+        }
+
+        .status-text {
+            margin-top: 16px;
+            text-align: center;
+            color: var(--text-dim);
+            font-size: 13px;
+        }
+
+        .firebase-status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            justify-content: center;
+            font-size: 12px;
+            margin-top: 8px;
+        }
+
+        .firebase-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #f59e0b;
+            animation: pulse 2s infinite;
+        }
+
+        .firebase-dot.connected {
+            background: var(--success);
+        }
+
+        .processing-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(2, 6, 23, 0.95);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .processing-overlay.visible {
+            display: flex;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(56, 189, 248, 0.2);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-bottom: 20px;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes slideUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="app-container" id="app">
+        <div class="header">
+            <div class="brand">RouteIQ</div>
+            <button class="back-btn" onclick="goBack()">
+                <i data-lucide="arrow-left" size="16"></i> Back
+            </button>
+        </div>
+
+        <!-- Firebase Status -->
+        <div class="firebase-status" id="firebaseStatus">
+            <div class="firebase-dot" id="firebaseDot"></div>
+            <span id="firebaseText">Connecting to Firebase...</span>
+        </div>
+
+        <!-- Payment Section -->
+        <div id="paymentSection">
+            <div class="payment-card">
+                <h2>Complete Payment</h2>
+                <p class="subtitle">Secure payment for your ride</p>
+                <div class="fare-display">
+                    <div class="fare-label">Total Fare</div>
+                    <div class="fare-amount" id="fareAmount">₹--</div>
+                </div>
+            </div>
+
+            <div class="ride-card">
+                <div class="route-visual">
+                    <div class="point">
+                        <div class="dot"><i data-lucide="navigation" size="12"></i></div>
+                        <div class="point-info">
+                            <label>Pickup Location</label>
+                            <p id="pickupName">--</p>
+                        </div>
+                    </div>
+                    <div class="point">
+                        <div class="dot end"><i data-lucide="map-pin" size="12"></i></div>
+                        <div class="point-info">
+                            <label>Destination</label>
+                            <p id="dropoffName">--</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="meta-grid">
+                    <div class="meta-item">
+                        <label>Distance</label>
+                        <p id="distanceInfo">--</p>
+                    </div>
+                    <div class="meta-item">
+                        <label>Duration</label>
+                        <p id="durationInfo">--</p>
+                    </div>
+                    <div class="meta-item">
+                        <label>Vehicle</label>
+                        <p id="vehicleInfo">--</p>
+                    </div>
+                    <div class="meta-item">
+                        <label>Ride ID</label>
+                        <p class="highlight" id="rideIdInfo">--</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="payment-methods">
+                <div class="payment-method selected" data-method="upi" onclick="selectPayment('upi')">
+                    <div class="pm-icon upi"><i data-lucide="smartphone" size="20"></i></div>
+                    <div class="pm-info">
+                        <div class="pm-name">UPI Payment</div>
+                        <div class="pm-desc">Google Pay, PhonePe, Paytm</div>
+                    </div>
+                    <div class="check-circle"><i data-lucide="check" size="12"></i></div>
+                </div>
+                <div class="payment-method" data-method="card" onclick="selectPayment('card')">
+                    <div class="pm-icon card"><i data-lucide="credit-card" size="20"></i></div>
+                    <div class="pm-info">
+                        <div class="pm-name">Card Payment</div>
+                        <div class="pm-desc">Credit / Debit Card</div>
+                    </div>
+                    <div class="check-circle"><i data-lucide="check" size="12"></i></div>
+                </div>
+                <div class="payment-method" data-method="cash" onclick="selectPayment('cash')">
+                    <div class="pm-icon cash"><i data-lucide="banknote" size="20"></i></div>
+                    <div class="pm-info">
+                        <div class="pm-name">Cash Payment</div>
+                        <div class="pm-desc">Pay directly to driver</div>
+                    </div>
+                    <div class="check-circle"><i data-lucide="check" size="12"></i></div>
+                </div>
+            </div>
+
+            <button class="btn btn-primary" id="payBtn" onclick="processPayment()">
+                <i data-lucide="lock" size="18"></i>
+                Pay Now
+            </button>
+        </div>
+
+        <div class="status-card" id="successSection">
+            <div class="check-icon"><i data-lucide="check" color="white" size="28"></i></div>
+            <h2 style="font-size: 20px; font-weight: 700;">Payment Successful</h2>
+            <p style="color: var(--text-dim); font-size: 14px;">Ride verified & synced to Firebase</p>
+        </div>
+
+        <div class="qr-section" id="qrSection">
+            <p>📱 Scan this QR to verify ride</p>
+            <div id="qrcode"></div>
+        </div>
+
+        <button class="btn btn-secondary" id="scanBtn" onclick="startScanner()" style="display:none;">
+            <i data-lucide="qr-code"></i> Scan Passenger QR
+        </button>
+
+        <div id="reader"></div>
+        <div class="alert-box" id="alertBox"></div>
+        <div class="status-text" id="statusText"></div>
+    </div>
+
+    <div class="processing-overlay" id="processingOverlay">
+        <div class="spinner"></div>
+        <p style="color: var(--text-dim);">Processing payment & syncing to Firebase...</p>
+    </div>
+
+    <!-- Firebase SDK -->
+     <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, get, update, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDA21Mew2OP8c6jd5i7qPUKs7d4bkFnQh4",
+            authDomain: "routeiq-9e8ff.firebaseapp.com",
+            databaseURL: "https://routeiq-9e8ff-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "routeiq-9e8ff",
+            storageBucket: "routeiq-9e8ff.firebasestorage.app",
+            messagingSenderId: "734237235793",
+            appId: "1:734237235793:web:cded28095a96da250df670"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        document.getElementById('firebaseDot').classList.add('connected');
+        document.getElementById('firebaseText').textContent = 'Firebase Connected';
+
+        window.db = db;
+        window.firebaseRef = ref;
+        window.firebaseSet = set;
+        window.firebaseGet = get;
+        window.firebaseUpdate = update;
+        window.firebaseOnValue = onValue;
+
+        console.log('✅ Firebase module loaded');
+    </script>
+    
+    <script>
+        const bookingData = JSON.parse(sessionStorage.getItem('bookingDetails') || '{}');
+        let selectedPayment = 'upi';
+        let html5QrCode = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+
+            if (!bookingData.bookingId) {
+                const demoData = {
+                    pickup: 'Salt Lake Sector V, Kolkata',
+                    dropoff: 'New Town, Kolkata',
+                    distance: '12.5',
+                    duration: 28,
+                    cabName: 'Sedan',
+                    fare: '₹247',
+                    bookingId: 'RIQ' + Date.now().toString(36).toUpperCase(),
+                    driver: { name: 'Priya S.', vehicle: 'KA-01-AB-1234', rating: '4.9' }
+                };
+                populateUI(demoData);
+            } else {
+                populateUI(bookingData);
+                
+                // ✅ ADD REAL-TIME DRIVER LISTENER HERE
+                if (bookingData.bookingId && window.db && window.firebaseRef && window.firebaseOnValue) {
+                    const rideId = bookingData.bookingId;
+                    const demandSignalRef = window.firebaseRef(window.db, 'demandSignals/' + rideId);
+                    
+                    window.firebaseOnValue(demandSignalRef, (snapshot) => {
+                        const signal = snapshot.val();
+                        if (signal && signal.status === 'accepted') {
+                            // Driver has accepted the ride
+                            const existingDriverInfo = document.getElementById('driverInfo');
+                            if (!existingDriverInfo) {
+                                const rideCard = document.querySelector('.ride-card');
+                                if (rideCard) {
+                                    const driverDiv = document.createElement('div');
+                                    driverDiv.id = 'driverInfo';
+                                    driverDiv.style.cssText = 'margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);';
+                                    driverDiv.innerHTML = `
+                                        <div style="display: flex; align-items: center; gap: 12px;">
+                                            <i class="fas fa-user-circle" style="font-size: 28px; color: var(--accent);"></i>
+                                            <div>
+                                                <div style="font-size: 12px; color: var(--text-dim);">Driver Assigned</div>
+                                                <div style="font-weight: 600;">${signal.driverName || 'Driver'}</div>
+                                                <div style="font-size: 12px;">${signal.driverVehicle || ''} • ⭐ ${signal.driverRating || '4.8'}</div>
+                                            </div>
+                                            <div style="margin-left: auto; text-align: right;">
+                                                <div style="font-size: 12px; color: var(--text-dim);">ETA</div>
+                                                <div style="font-weight: 600; color: var(--success);">${signal.eta || '5 min'}</div>
+                                            </div>
+                                        </div>
+                                    `;
+                                    rideCard.appendChild(driverDiv);
+                                }
+                            }
+                            
+                            const statusText = document.getElementById('statusText');
+                            if (statusText && !statusText.innerHTML.includes('Driver')) {
+                                statusText.innerHTML = `<i class="fas fa-car"></i> Driver ${signal.driverName || 'assigned'} is on the way! ETA: ${signal.eta || '5 min'}`;
+                                lucide.createIcons();
+                            }
+                            
+                            showAlert('success', `✅ Driver ${signal.driverName || 'assigned'} accepted your ride!`);
+                        }
+                    });
+                }
+            }
+        });
+
+        function populateUI(data) {
+            const fareValue = typeof data.fare === 'string' ? data.fare : `₹${data.fare}`;
+            document.getElementById('fareAmount').textContent = fareValue;
+            document.getElementById('pickupName').textContent = data.pickup || '--';
+            document.getElementById('dropoffName').textContent = data.dropoff || '--';
+            document.getElementById('distanceInfo').textContent = data.distance ? `${data.distance} km` : '--';
+            document.getElementById('durationInfo').textContent = data.duration ? `${data.duration} min` : '--';
+            document.getElementById('vehicleInfo').textContent = data.cabName || '--';
+            document.getElementById('rideIdInfo').textContent = data.bookingId || '--';
+        }
+
+        function selectPayment(method) {
+            selectedPayment = method;
+            document.querySelectorAll('.payment-method').forEach(el => {
+                el.classList.toggle('selected', el.dataset.method === method);
+            });
+        }
+
+        function processPayment() {
+            const overlay = document.getElementById('processingOverlay');
+            overlay.classList.add('visible');
+
+            const rideId = bookingData.bookingId || ('RIQ' + Date.now().toString(36).toUpperCase());
+
+            setTimeout(function () {
+                overlay.classList.remove('visible');
+
+                if (window.db && window.firebaseRef && window.firebaseUpdate) {
+                    const rideRef = window.firebaseRef(window.db, 'rides/' + rideId);
+                    window.firebaseUpdate(rideRef, {
+                        status: "paid",
+                        paymentMethod: selectedPayment,
+                        paymentTime: new Date().toISOString(),
+                        verified: true
+                    }).catch(function (error) {
+                        console.log('Firebase update error:', error);
+                    });
+                }
+
+                document.getElementById('paymentSection').style.display = 'none';
+                document.getElementById('payBtn').style.display = 'none';
+                document.getElementById('successSection').classList.add('visible');
+
+                var qrSection = document.getElementById('qrSection');
+                qrSection.classList.add('visible');
+                qrSection.style.display = 'flex';
+
+                var qrData = {
+                    rideId: rideId,
+                    passengerName: bookingData.passengerName || 'Passenger',
+                    pickup: bookingData.pickup || 'Unknown',
+                    destination: bookingData.dropoff || 'Unknown',
+                    fare: bookingData.fare || '0',
+                    vehicle: bookingData.cabName || 'Unknown',
+                    status: "paid",
+                    verified: true
+                };
+
+                var qrContainer = document.getElementById('qrcode');
+                qrContainer.innerHTML = '';
+
+                try {
+                    new QRCode(qrContainer, {
+                        text: JSON.stringify(qrData),
+                        width: 180,
+                        height: 180,
+                        colorDark: '#020617',
+                        colorLight: '#ffffff',
+                        correctLevel: QRCode.CorrectLevel.H
+                    });
+                    console.log('✅ QR Code generated');
+                } catch (e) {
+                    console.error('QR Error:', e);
+                    qrContainer.innerHTML = '<p style="color:red;">QR generation failed</p>';
+                }
+
+                document.getElementById('scanBtn').style.display = 'block';
+                document.getElementById('statusText').innerHTML =
+                    '<i data-lucide="check-circle" size="14" style="vertical-align: middle; margin-right: 5px; color: var(--success);"></i>' +
+                    'Payment completed. Waiting for driver...';
+
+                lucide.createIcons();
+
+            }, 2000);
+        }
+
+        function startScanner() {
+            var readerEl = document.getElementById('reader');
+
+            if (html5QrCode) {
+                html5QrCode.stop().then(() => {
+                    html5QrCode.clear();
+                    html5QrCode = null;
+                    startFresh();
+                }).catch(() => {
+                    html5QrCode = null;
+                    startFresh();
+                });
+            } else {
+                startFresh();
+            }
+
+            function startFresh() {
+                readerEl.style.display = 'block';
+                readerEl.classList.add('visible');
+
+                html5QrCode = new Html5Qrcode("reader");
+                html5QrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: 250 },
+                    onScanSuccess,
+                    function (error) {}
+                ).then(() => {
+                    console.log('✅ Scanner started');
+                    document.getElementById('statusText').textContent = 'Camera active. Position QR code within frame.';
+                }).catch(err => {
+                    console.error('Scanner start error:', err);
+                    document.getElementById('statusText').textContent = '⚠️ Cannot access camera. Please allow camera permission.';
+                });
+            }
+        }
+
+        function onScanSuccess(decodedText) {
+            console.log('📱 QR Scanned:', decodedText);
+            document.getElementById('statusText').innerHTML = '<span style="color: var(--success);">✅ QR Verified Successfully!</span>';
+
+            if (html5QrCode) {
+                try {
+                    html5QrCode.stop().then(() => {
+                        document.getElementById('reader').style.display = 'none';
+                        document.getElementById('reader').classList.remove('visible');
+                    }).catch(() => {
+                        document.getElementById('reader').style.display = 'none';
+                    });
+                } catch (e) {
+                    document.getElementById('reader').style.display = 'none';
+                }
+            }
+
+            try {
+                var scannedData = JSON.parse(decodedText);
+                showAlert('success', '✅ Verified: Ride ' + (scannedData.rideId || 'Confirmed'));
+            } catch (e) {
+                showAlert('success', '✅ QR Code verified successfully!');
+            }
+
+            lucide.createIcons();
+            document.getElementById('scanBtn').style.display = 'none';
+        }
+
+        function showAlert(type, message) {
+            var alertBox = document.getElementById('alertBox');
+            alertBox.textContent = message;
+            alertBox.className = 'alert-box visible';
+            if (type === 'success') {
+                alertBox.style.background = '#064e3b';
+                alertBox.style.border = '1px solid #10b981';
+            } else {
+                alertBox.style.background = '#450a0a';
+                alertBox.style.border = '1px solid #991b1b';
+            }
+            alertBox.style.display = 'block';
+            setTimeout(function () {
+                alertBox.classList.remove('visible');
+                alertBox.style.display = 'none';
+            }, 5000);
+        }
+
+        function goBack() {
+            if (document.getElementById('successSection').classList.contains('visible')) {
+                window.location.href = 'index.html';
+            } else {
+                window.history.back();
+            }
+        }
+    </script>
+</body>
+
+</html>

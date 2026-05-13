@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>RouteIQ | Driver AI — Enhanced Reroute Interface</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+        rel="stylesheet" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box
+        }
+
+        :root {
+            --bg: #080810;
+            --s1: #0e0e1a;
+            --s2: #13131f;
+            --s3: #1a1a28;
+            --bd: rgba(255, 255, 255, 0.07);
+            --bd2: rgba(255, 255, 255, 0.12);
+            --t1: #f0f0f8;
+            --t2: #9898b0;
+            --t3: #5a5a78;
+            --teal: #00d4b4;
+            --teal2: rgba(0, 212, 180, 0.15);
+            --teal3: rgba(0, 212, 180, 0.06);
+            --amber: #f5a623;
+            --amber2: rgba(245, 166, 35, 0.15);
+            --red: #ff4d6a;
+            --red2: rgba(255, 77, 106, 0.15);
+            --green: #22c87a;
+            --green2: rgba(34, 200, 122, 0.15);
+            --purple: #a78bfa;
+            --purple2: rgba(167, 139, 250, 0.15);
+            --r1: 8px;
+            --r2: 14px;
+            --r3: 20px;
+            --r4: 28px;
+        }
+
+        body {
+            background: var(--bg);
+            font-family: 'Space Grotesk', sans-serif;
+            color: var(--t1);
+            overflow-x: hidden;
+            min-height: 100vh
+        }
+
+        /* scanline overlay */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0, 0, 0, 0.03) 2px, rgba(0, 0, 0, 0.03) 4px);
+            pointer-events: none;
+            z-index: 9999
+        }
+
+        /* ambient glow */
+        .glow-teal {
+            position: fixed;
+            width: 60vw;
+            height: 60vw;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(0, 212, 180, 0.06) 0%, transparent 65%);
+            top: -10%;
+            right: -15%;
+            pointer-events: none;
+            z-index: 0
+        }
+
+        .glow-purple {
+            position: fixed;
+            width: 50vw;
+            height: 50vw;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(167, 139, 250, 0.05) 0%, transparent 65%);
+            bottom: -10%;
+            left: -10%;
+            pointer-events: none;
+            z-index: 0
+        }
+
+        .wrap {
+            position: relative;
+            z-index: 1;
+            max-width: 1440px;
+            margin: 0 auto;
+            padding: 20px 22px 48px
+        }
+
+        /* TOP NAV */
+        .nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 22px;
+            background: rgba(14, 14, 26, 0.8);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--bd);
+            border-radius: var(--r4);
+            margin-bottom: 24px;
+            gap: 16px;
+            flex-wrap: wrap
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: -0.03em
+        }
+
+        .brand-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, var(--teal), #0aa896);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem
+        }
+
+        .brand-sub {
+            color: var(--teal);
+            font-weight: 400;
+            font-size: 0.85rem;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-left: 4px
+        }
+
+        .nav-center {
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .time-display {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.1rem;
+            font-weight: 500;
+            letter-spacing: 0.05em;
+            color: var(--t1)
+        }
+
+        .time-sub {
+            font-size: 0.7rem;
+            color: var(--t3);
+            font-family: 'JetBrains Mono', monospace;
+            letter-spacing: 0.08em;
+            text-align: center
+        }
+
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 12px
+        }
+
+        .driver-info {
+            text-align: right
+        }
+
+        .driver-name {
+            font-weight: 600;
+            font-size: 0.9rem
+        }
+
+        .driver-vehicle {
+            font-size: 0.72rem;
+            color: var(--t2);
+            font-family: 'JetBrains Mono', monospace
+        }
+
+        .status-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 7px 16px;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: .2s;
+            font-weight: 600;
+            font-size: 0.8rem;
+            border: 1px solid transparent
+        }
+
+        .status-pill.online {
+            background: var(--green2);
+            border-color: rgba(34, 200, 122, 0.3);
+            color: var(--green)
+        }
+
+        .status-pill.offline {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--bd);
+            color: var(--t2)
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: currentColor;
+            animation: blink 1.6s infinite
+        }
+
+        @keyframes blink {
+
+            0%,
+            100% {
+                opacity: 1
+            }
+
+            50% {
+                opacity: .3
+            }
+        }
+
+        /* EARNINGS STRIP */
+        .earnings-strip {
+            display: grid;
+            grid-template-columns: 1fr repeat(4, auto);
+            gap: 1px;
+            background: var(--bd);
+            border-radius: var(--r3);
+            overflow: hidden;
+            margin-bottom: 20px;
+            border: 1px solid var(--bd)
+        }
+
+        .estrip-cell {
+            background: var(--s1);
+            padding: 18px 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px
+        }
+
+        .estrip-cell:first-child {
+            background: linear-gradient(120deg, rgba(0, 212, 180, 0.08), rgba(167, 139, 250, 0.05));
+            padding: 18px 28px
+        }
+
+        .e-label {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--t3);
+            font-family: 'JetBrains Mono', monospace
+        }
+
+        .e-val {
+            font-size: 2rem;
+            font-weight: 700;
+            letter-spacing: -0.04em;
+            line-height: 1;
+            font-family: 'JetBrains Mono', monospace
+        }
+
+        .e-val.big {
+            font-size: 2.6rem;
+            color: var(--t1)
+        }
+
+        .e-sub {
+            font-size: 0.72rem;
+            color: var(--t3)
+        }
+
+        .e-trend {
+            font-size: 0.72rem;
+            color: var(--green);
+            display: flex;
+            align-items: center;
+            gap: 3px
+        }
+
+        /* MAIN GRID */
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 340px;
+            gap: 20px
+        }
+
+        .left-col {
+            display: flex;
+            flex-direction: column;
+            gap: 20px
+        }
+
+        .right-col {
+            display: flex;
+            flex-direction: column;
+            gap: 20px
+        }
+
+        /* MAP */
+        .map-wrap {
+            position: relative;
+            border-radius: var(--r3);
+            overflow: hidden;
+            border: 1px solid var(--bd);
+            height: 360px
+        }
+
+        #liveMap {
+            width: 100%;
+            height: 100%
+        }
+
+        .map-hud {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            z-index: 20;
+            display: flex;
+            flex-direction: column;
+            gap: 8px
+        }
+
+        .map-pill {
+            background: rgba(8, 8, 16, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--bd2);
+            padding: 6px 14px;
+            border-radius: 50px;
+            font-size: 0.72rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-family: 'JetBrains Mono', monospace
+        }
+
+        .map-pill .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%
+        }
+
+        .route-banner {
+            position: absolute;
+            bottom: 14px;
+            left: 14px;
+            right: 14px;
+            z-index: 20;
+            background: rgba(8, 8, 16, 0.92);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--bd2);
+            padding: 12px 20px;
+            border-radius: var(--r2);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px
+        }
+
+        .rb-from {
+            font-size: 0.8rem;
+            color: var(--t2)
+        }
+
+        .rb-route {
+            font-size: 0.95rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 10px
+        }
+
+        .rb-arrow {
+            color: var(--teal);
+            font-size: 1.2rem
+        }
+
+        .rb-stats {
+            display: flex;
+            gap: 24px
+        }
+
+        .rb-stat {
+            text-align: right
+        }
+
+        .rb-stat span {
+            display: block;
+            font-size: 0.68rem;
+            color: var(--t3);
+            font-family: 'JetBrains Mono', monospace;
+            text-transform: uppercase;
+            letter-spacing: .08em
+        }
+
+        .rb-stat strong {
+            font-size: 1.15rem;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace
+        }
+
+        /* PANEL */
+        .panel {
+            background: var(--s1);
+            border: 1px solid var(--bd);
+            border-radius: var(--r3);
+            padding: 18px
+        }
+
+        .panel-hd {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+            gap: 8px
+        }
+
+        .panel-title {
+            font-size: 0.78rem;
+            text-transform: uppercase;
+            letter-spacing: .1em;
+            color: var(--t3);
+            font-family: 'JetBrains Mono', monospace;
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .panel-badge {
+            background: var(--s3);
+            padding: 3px 10px;
+            border-radius: 30px;
+            font-size: 0.7rem;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--t2)
+        }
+
+        .panel-badge.live {
+            background: var(--teal2);
+            color: var(--teal)
+        }
+
+        /* DEMAND CARDS — ENHANCED AI */
+        .demand-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: 420px;
+            overflow-y: auto;
+            padding-right: 4px
+        }
+
+        .demand-list::-webkit-scrollbar {
+            width: 3px
+        }
+
+        .demand-list::-webkit-scrollbar-track {
+            background: transparent
+        }
+
+        .demand-list::-webkit-scrollbar-thumb {
+            background: var(--bd2);
+            border-radius: 4px
+        }
+
+        .demand-card {
+            background: var(--s2);
+            border: 1px solid var(--bd);
+            border-radius: var(--r2);
+            padding: 16px;
+            transition: border-color .2s, background .2s;
+            position: relative;
+            
+        }
+
+        .demand-card::before {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: var(--teal);
+            border-radius: 4px 0 0 4px
+        }
+
+        .demand-card.ai-pick::before {
+            background: var(--purple);
+            width: 5px;
+            box-shadow: 0 0 8px var(--purple)
+        }
+
+        .demand-card.ai-pick {
+            border-color: rgba(167, 139, 250, 0.3);
+            background: linear-gradient(120deg, rgba(167, 139, 250, 0.08), var(--s2))
+        }
+
+        .demand-card.urgent {
+            border-color: rgba(255, 77, 106, 0.35)
+        }
+
+        .demand-card.urgent::before {
+            background: var(--red);
+            width: 5px
+        }
+
+        .dc-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 12px
+        }
+
+        .dc-loc {
+            font-weight: 700;
+            font-size: 0.98rem;
+            display: flex;
+            align-items: center;
+            gap: 6px
+        }
+
+        .dc-loc-sub {
+            font-size: 0.72rem;
+            color: var(--t2);
+            margin-top: 3px;
+            font-family: 'JetBrains Mono', monospace
+        }
+
+        .dc-earn {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: var(--amber);
+            text-align: right
+        }
+
+        .dc-earn-sub {
+            font-size: 0.68rem;
+            color: var(--t3);
+            text-align: right
+        }
+
+        .dc-meta {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+            flex-wrap: wrap
+        }
+
+        .tag {
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+            border: 1px solid transparent
+        }
+
+        .tag-teal {
+            background: var(--teal2);
+            color: var(--teal);
+            border-color: rgba(0, 212, 180, 0.25)
+        }
+
+        .tag-purple {
+            background: var(--purple2);
+            color: var(--purple);
+            border-color: rgba(167, 139, 250, 0.35);
+            font-weight: 600
+        }
+
+        .tag-red {
+            background: var(--red2);
+            color: var(--red);
+            border-color: rgba(255, 77, 106, 0.3)
+        }
+
+        .tag-gray {
+            background: var(--s3);
+            color: var(--t2)
+        }
+
+        .dc-bar-wrap {
+            height: 4px;
+            background: var(--s3);
+            border-radius: 4px;
+            margin-bottom: 12px
+        }
+
+        .dc-bar {
+            height: 100%;
+            border-radius: 4px;
+            transition: width .5s linear;
+            background: var(--teal)
+        }
+
+        .dc-bar.urgent {
+            background: var(--red)
+        }
+
+        .dc-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 6px
+        }
+
+        .btn {
+            padding: 9px 18px;
+            border-radius: 50px;
+            border: none;
+            font-weight: 700;
+            font-size: 0.78rem;
+            cursor: pointer;
+            transition: .18s;
+            font-family: 'Space Grotesk', sans-serif;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .btn-teal {
+            background: var(--teal);
+            color: #050510
+        }
+
+        .btn-teal:hover {
+            filter: brightness(1.1);
+            transform: scale(1.02)
+        }
+
+        .btn-purple {
+            background: var(--purple);
+            color: #050510;
+            box-shadow: 0 0 6px rgba(167, 139, 250, 0.6)
+        }
+
+        .btn-purple:hover {
+            filter: brightness(1.12);
+            transform: scale(1.02)
+        }
+
+        .btn-ghost {
+            background: transparent;
+            border: 1px solid var(--bd2);
+            color: var(--t2)
+        }
+
+        .btn-ghost:hover {
+            border-color: var(--bd2);
+            background: var(--s3)
+        }
+
+        .btn-green {
+            background: var(--green);
+            color: #050510
+        }
+
+        .btn-red {
+            background: var(--red);
+            color: #fff
+        }
+
+        /* ACTIVE RIDE — FULL DETOUR TIMER VISIBLE */
+        .active-ride {
+            background: linear-gradient(135deg, rgba(0, 212, 180, 0.08), rgba(167, 139, 250, 0.06));
+            border: 1px solid rgba(0, 212, 180, 0.3);
+            border-radius: var(--r2);
+            padding: 18px
+        }
+
+        .ar-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px
+        }
+
+        .ar-title {
+            font-weight: 800;
+            font-size: 1.1rem;
+            letter-spacing: -0.2px
+        }
+
+        .ar-status {
+            background: var(--green2);
+            color: var(--green);
+            padding: 4px 12px;
+            border-radius: 30px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+            animation: blink 2s infinite
+        }
+
+        .ar-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 18px
+        }
+
+        .ar-cell {
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: var(--r1);
+            padding: 12px 14px;
+            border: 1px solid var(--bd)
+        }
+
+        .ar-cell span {
+            display: block;
+            font-size: 0.68rem;
+            color: var(--t3);
+            text-transform: uppercase;
+            letter-spacing: .09em;
+            font-family: 'JetBrains Mono', monospace;
+            margin-bottom: 5px
+        }
+
+        .ar-cell strong {
+            font-size: 1.1rem;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace
+        }
+
+        .ar-detour-badge {
+            background: var(--purple2);
+            border-left: 4px solid var(--purple);
+            padding: 12px 14px;
+            border-radius: var(--r1);
+            margin-bottom: 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center
+        }
+
+        .ar-detour-badge span:first-child {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--purple);
+            font-family: 'JetBrains Mono', monospace
+        }
+
+        .ar-detour-badge strong {
+            font-size: 1.2rem;
+            color: var(--t1);
+            font-family: 'JetBrains Mono', monospace
+        }
+
+        .progress-wrap {
+            height: 5px;
+            background: var(--s3);
+            border-radius: 5px;
+            margin-bottom: 18px;
+            overflow: hidden
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--teal), var(--purple));
+            border-radius: 5px;
+            width: 0%
+        }
+
+        .ride-timer-large {
+            display: flex;
+            gap: 20px;
+            justify-content: space-between;
+            background: var(--s2);
+            border-radius: var(--r1);
+            padding: 12px 16px;
+            margin-bottom: 18px;
+            border: 1px solid var(--bd)
+        }
+
+        .ride-timer-large div {
+            text-align: center
+        }
+
+        .ride-timer-large span {
+            font-size: 0.65rem;
+            color: var(--t3);
+            display: block;
+            text-transform: uppercase;
+            letter-spacing: .08em
+        }
+
+        .ride-timer-large .timer-value {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--teal)
+        }
+
+        /* WEATHER + SURGE */
+        .weather-bar {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 12px 16px;
+            background: var(--s2);
+            border: 1px solid var(--bd);
+            border-radius: var(--r2);
+            margin-bottom: 12px
+        }
+
+        .weather-icon {
+            font-size: 1.8rem
+        }
+
+        .weather-temp {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.2rem;
+            font-weight: 500
+        }
+
+        .weather-desc {
+            font-size: 0.72rem;
+            color: var(--t2)
+        }
+
+        .weather-extra {
+            margin-left: auto;
+            display: flex;
+            gap: 14px
+        }
+
+        .wx {
+            text-align: right
+        }
+
+        .wx span {
+            font-size: 0.65rem;
+            color: var(--t3);
+            display: block;
+            font-family: 'JetBrains Mono', monospace
+        }
+
+        .surge-wrap {
+            background: var(--s2);
+            border: 1px solid var(--bd);
+            border-radius: var(--r2);
+            padding: 14px
+        }
+
+        .surge-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px
+        }
+
+        .surge-label {
+            font-size: 0.7rem;
+            color: var(--t3);
+            font-family: 'JetBrains Mono', monospace;
+            text-transform: uppercase
+        }
+
+        .surge-zones {
+            display: flex;
+            flex-direction: column;
+            gap: 8px
+        }
+
+        .surge-row {
+            display: flex;
+            align-items: center;
+            gap: 12px
+        }
+
+        .surge-name {
+            font-size: 0.8rem;
+            flex: 1
+        }
+
+        .surge-track {
+            flex: 2;
+            height: 6px;
+            background: var(--s3);
+            border-radius: 4px;
+            overflow: hidden
+        }
+
+        .surge-fill {
+            height: 100%;
+            border-radius: 4px
+        }
+
+        .surge-mult {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            font-weight: 700;
+            min-width: 45px;
+            text-align: right
+        }
+
+        .surge-mult.hot {
+            color: var(--red)
+        }
+
+        .surge-mult.warm {
+            color: var(--amber)
+        }
+
+        .insight-card {
+            background: linear-gradient(135deg, rgba(167, 139, 250, 0.06), rgba(0, 212, 180, 0.04));
+            border: 1px solid rgba(167, 139, 250, 0.2);
+            border-radius: var(--r2);
+            padding: 14px
+        }
+
+        .insight-text {
+            font-size: 0.82rem;
+            color: var(--t1);
+            line-height: 1.5
+        }
+
+        .spark-wrap {
+            height: 36px;
+            display: flex;
+            align-items: flex-end;
+            gap: 3px
+        }
+
+        .spark-bar {
+            flex: 1;
+            background: var(--teal2);
+            border-radius: 2px 2px 0 0;
+            min-height: 3px
+        }
+
+        .spark-bar.highlight {
+            background: var(--teal)
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 36px 20px;
+            color: var(--t3)
+        }
+
+        .modal-bg {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(12px);
+            z-index: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: .2s
+        }
+
+        .modal-bg.open {
+            opacity: 1;
+            pointer-events: auto
+        }
+
+        .modal {
+            background: var(--s1);
+            border: 1px solid var(--purple);
+            border-radius: var(--r4);
+            padding: 28px;
+            max-width: 480px;
+            width: 92%
+        }
+
+        .modal-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin: 18px 0
+        }
+
+        .mstat {
+            background: var(--s2);
+            border-radius: var(--r1);
+            padding: 12px;
+            text-align: center;
+            border: 1px solid var(--bd)
+        }
+
+        .mstat-val {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.4rem;
+            font-weight: 800
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 12px
+        }
+
+        .btn-purple-large {
+            background: var(--purple);
+            padding: 12px 20px;
+            font-size: 0.9rem;
+            font-weight: 700;
+            flex: 2
+        }
+
+        .toast-stack {
+            position: fixed;
+            bottom: 28px;
+            right: 24px;
+            z-index: 900;
+            display: flex;
+            flex-direction: column;
+            gap: 8px
+        }
+
+        .toast {
+            background: var(--s2);
+            border: 1px solid var(--bd2);
+            padding: 11px 18px;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+            display: flex;
+            align-items: center;
+            gap: 8px
+        }
+
+        .toast.success {
+            border-color: rgba(34, 200, 122, 0.4);
+            background: rgba(34, 200, 122, 0.12);
+            color: var(--green)
+        }
+
+        @media(max-width:900px) {
+            .main-grid {
+                grid-template-columns: 1fr
+            }
+
+            .earnings-strip {
+                grid-template-columns: 1fr 1fr
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="glow-teal"></div>
+    <div class="glow-purple"></div>
+    <div class="wrap">
+        <header class="nav">
+            <div class="brand">
+                <div class="brand-icon">🛺</div>RouteIQ<span class="brand-sub">AI Cockpit</span>
+            </div>
+            <div class="nav-center">
+                <div>
+                    <div class="time-display" id="clockDisplay">--:--:--</div>
+                    <div class="time-sub" id="dateDisplay"></div>
+                </div>
+            </div>
+            <div class="nav-right">
+                <div class="driver-info">
+                    <div class="driver-name">Rahul Sharma</div>
+                    <div class="driver-vehicle">WB-02-AB-4421 · Swift Dzire</div>
+                </div>
+                <div class="status-pill online" id="statusPill" onclick="toggleOnline()">
+                    <div class="status-dot"></div><span id="statusText">Online</span>
+                </div>
+            </div>
+        </header>
+        <div class="earnings-strip">
+            <div class="estrip-cell">
+                <div class="e-label">Today's Earnings</div>
+                <div class="e-val big" id="totalEarnings">₹0</div>
+                <div class="e-trend">↑ ₹0 from yesterday</div>
+            </div>
+            <div class="estrip-cell">
+                <div class="e-label">Trips</div>
+                <div class="e-val" id="tripCount" style="color:var(--teal)">0</div>
+                <div class="e-sub" id="tripSub">Goal: 12 trips</div>
+            </div>
+            <div class="estrip-cell">
+                <div class="e-label">Avg Trip</div>
+                <div class="e-val" id="avgTrip" style="color:var(--amber)">₹0</div>
+                <div class="e-sub">per ride</div>
+            </div>
+            <div class="estrip-cell">
+                <div class="e-label">AI Reroutes</div>
+                <div class="e-val" id="aiCount" style="color:var(--purple)">0</div>
+                <div class="e-sub">saved</div>
+            </div>
+            <div class="estrip-cell">
+                <div class="e-label">Rating</div>
+                <div class="e-val" id="ratingVal" style="color:var(--amber)">4.9</div>
+                <div class="e-sub">★ 247 reviews</div>
+            </div>
+        </div>
+        <div class="main-grid">
+            <div class="left-col">
+                <div class="map-wrap">
+                    <div id="liveMap"></div>
+                    <div class="map-hud">
+                        <div class="map-pill">
+                            <div class="dot" style="background:var(--green)"></div>You: Salt Lake Sec V
+                        </div>
+                        <div class="map-pill" id="speedPill">
+                            <div class="dot" style="background:var(--amber)"></div><span id="speedVal">0 km/h</span>
+                        </div>
+                    </div>
+                    <div class="route-banner">
+                        <div>
+                            <div class="rb-from">Current route</div>
+                            <div class="rb-route"><span>Salt Lake Sec V</span><span
+                                    class="rb-arrow">→</span><span>Esplanade</span></div>
+                        </div>
+                        <div class="rb-stats">
+                            <div class="rb-stat"><span>Distance</span><strong id="routeDist">8.4 km</strong></div>
+                            <div class="rb-stat"><span>ETA</span><strong id="routeEta" style="color:var(--teal)">24
+                                    min</strong></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-hd">
+                        <div class="panel-title"><span
+                                style="width:8px;height:8px;border-radius:50%;background:var(--teal);display:inline-block;animation:blink 1.2s infinite"></span>Live
+                            Demand Stream</div>
+                        <div style="display:flex;gap:8px">
+                            <div class="panel-badge live" id="demandBadge">0 nearby</div>
+                            <div class="panel-badge" id="surgeLabel">Normal</div>
+                        </div>
+                    </div>
+                    <div class="demand-list" id="demandList">
+                        <div class="empty-state">
+                            <div class="empty-icon">📡</div>Scanning for passengers...
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="right-col">
+                <div class="panel" id="activePanel">
+                    <div class="panel-hd">
+                        <div class="panel-title">Active Ride</div>
+                        <div class="panel-badge live" id="rideStatusBadge">Idle</div>
+                    </div>
+                    <div id="activeRideContent">
+                        <div class="empty-state">
+                            <div class="empty-icon">🚖</div>
+                            <div>No active ride</div>
+                            <div style="font-size:0.75rem">Accept a request to start</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-hd">
+                        <div class="panel-title">Conditions</div>
+                    </div>
+                    <div class="weather-bar">
+                        <div class="weather-icon" id="wxIcon">⛅</div>
+                        <div>
+                            <div class="weather-temp" id="wxTemp">34°C</div>
+                            <div class="weather-desc" id="wxDesc">Partly cloudy</div>
+                        </div>
+                        <div class="weather-extra">
+                            <div class="wx"><span>Humidity</span><strong id="wxHum">78%</strong></div>
+                            <div class="wx"><span>Wind</span><strong id="wxWind">12 km/h</strong></div>
+                        </div>
+                    </div>
+                    <div class="surge-wrap">
+                        <div class="surge-header">
+                            <div class="surge-label">Surge Heatmap</div>
+                            <div style="font-size:.7rem;color:var(--t3)" id="surgeTime">Updated now</div>
+                        </div>
+                        <div class="surge-zones" id="surgeZones"></div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="panel-hd">
+                        <div class="panel-title">AI Insight</div>
+                    </div>
+                    <div id="insightContainer"></div>
+                    <div style="margin-top:14px">
+                        <div style="font-size:.65rem;color:var(--t3);margin-bottom:8px">Hourly Earnings</div>
+                        <div class="spark-wrap" id="sparkline"></div>
+                        <div
+                            style="display:flex;justify-content:space-between;margin-top:4px;font-size:.6rem;color:var(--t3)">
+                            <span>8am</span><span>12pm</span><span>4pm</span><span>Now</span></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="modal-bg" id="aiModal">
+        <div class="modal">
+            <div class="modal-header" style="display:flex;gap:12px;margin-bottom:16px">
+                <div class="modal-icon"
+                    style="background:var(--purple2);width:48px;height:48px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:1.5rem">
+                    🤖</div>
+                <div>
+                    <div class="modal-title" style="font-size:1.2rem;font-weight:700">AI Detour Opportunity</div>
+                    <div class="modal-subtitle" id="modalSubtitle"></div>
+                </div>
+            </div>
+            <div class="modal-stats" id="modalStats"></div>
+            <div class="modal-note" id="modalNote"
+                style="background:rgba(245,166,35,0.08);padding:10px;border-radius:12px;margin-bottom:16px"></div>
+            <div class="modal-actions"><button class="btn btn-purple btn-purple-large" style="flex:2"
+                    onclick="confirmReroute()">🤖 ACCEPT & REROUTE (Big gain)</button><button class="btn btn-ghost"
+                    onclick="closeModal()">Skip</button></div>
+        </div>
+    </div>
+    <div class="toast-stack" id="toastStack"></div>
+    <script>
+        let online = true, earnings = 0, trips = 0, aiReroutes = 0, activeRide = null, demands = [], pendingModal = null;
+        let driverLat = 22.5749, driverLng = 88.4379, map, driverMarker, pickupMarker, routeLine, rideInterval, rideProgInterval;
+        let fakeSpeed = 0, rideStartTime = null;
+        const DEST = { lat: 22.5726, lng: 88.3639, name: 'Esplanade' };
+        const HOURLY_DATA = [120, 195, 210, 340, 275, 180, 310, 240, 0];
+        const STOPS = [{ name: 'Bidhannagar Station', area: 'Sector III', lat: 22.5712, lng: 88.4121 }, { name: 'City Centre Mall', area: 'New Town', lat: 22.5667, lng: 88.4340 }, { name: 'Unitech IT Park', area: 'Sector V', lat: 22.5801, lng: 88.4421 }, { name: 'Eco Park Gate 1', area: 'Action Area II', lat: 22.5921, lng: 88.4651 }, { name: 'Nicco Park', area: 'Sector IV', lat: 22.5634, lng: 88.4238 }, { name: 'Axis Mall', area: 'New Town', lat: 22.5698, lng: 88.4589 }, { name: 'Rajarhat Sq', area: 'Rajarhat', lat: 22.5823, lng: 88.4710 }, { name: 'Chinarpark', area: 'North Kolkata', lat: 22.6012, lng: 88.4201 }, { name: 'Lake Town', area: 'Kolkata', lat: 22.5981, lng: 88.3912 }, { name: 'Phoolbagan', area: 'Kolkata', lat: 22.5789, lng: 88.3801 }];
+        const SURGE_ZONES = [{ name: 'New Town', base: 1.4 }, { name: 'Sector V', base: 1.2 }, { name: 'Rajarhat', base: 1.8 }, { name: 'City Centre', base: 2.1 }, { name: 'Lake Town', base: 1.1 }];
+        const WEATHER_STATES = [{ icon: '⛅', temp: 34, desc: 'Partly cloudy, humid', hum: 78, wind: 12 }, { icon: '🌧', temp: 28, desc: 'Light rain — surge likely', hum: 90, wind: 18 }, { icon: '☀️', temp: 37, desc: 'Clear & hot', hum: 64, wind: 8 }, { icon: '🌩', temp: 26, desc: 'Thunderstorm incoming', hum: 95, wind: 28 }];
+        const AI_INSIGHTS = ["Airport road surge starts at 6PM — position near VIP Road for best pickup odds.", "Rain forecast in 20 min. Office exits spiking at Unitech IT Park — head north.", "City Centre event ends at 4:30PM. 200+ exit requests expected — arrive early.", "Your peak window is 5–8PM. You've earned 61% of daily income historically.", "Bidhannagar Station pickups converting at 2.3× your average. Strong commuter flow."];
+        function updateClock() { const n = new Date(); document.getElementById('clockDisplay').textContent = n.toLocaleTimeString('en-IN', { hour12: false }); document.getElementById('dateDisplay').textContent = n.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }); }
+        setInterval(updateClock, 1000); updateClock();
+        function hav(lat1, lon1, lat2, lon2) { const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180, a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2; return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)); }
+        function score(d) { const direct = hav(driverLat, driverLng, DEST.lat, DEST.lng); const toPax = hav(driverLat, driverLng, d.lat, d.lng); const paxDest = hav(d.lat, d.lng, DEST.lat, DEST.lng); const detour = (toPax + paxDest) - direct; const mins = (detour / 30) * 60; const revenue = d.pax * 30 + 20; const fuel = detour * 4.5; const net = revenue - fuel; if (mins > 8) return { ok: false, reason: `+${mins.toFixed(1)}min detour` }; if (net < 22) return { ok: false, reason: `Low net ₹${net.toFixed(0)}` }; return { ok: true, detour: detour.toFixed(1), mins: mins.toFixed(1), net: net.toFixed(0), revenue: revenue.toFixed(0) }; }
+        function makeDemand() { if (!online || demands.length >= 5) return; const stop = STOPS[Math.floor(Math.random() * STOPS.length)]; const pax = Math.ceil(Math.random() * 4); const lat = stop.lat + (Math.random() - .5) * 0.03, lng = stop.lng + (Math.random() - .5) * 0.03; const sc = score({ lat, lng, pax }); const earn = Math.round(pax * 32 + Math.random() * 40); demands.unshift({ id: 'd_' + Date.now() + Math.random().toString(36).slice(2, 5), name: stop.name, area: stop.area, lat, lng, pax, earn, created: Date.now(), ttl: 52000, ai: sc.ok, aiData: sc }); renderDemands(); }
+        function renderDemands() { const el = document.getElementById('demandList'); const badge = document.getElementById('demandBadge'); const now = Date.now(); demands = demands.filter(d => now < d.created + d.ttl); badge.textContent = demands.length + ' nearby'; if (!online || demands.length === 0) { el.innerHTML = `<div class="empty-state"><div class="empty-icon">📡</div>${online ? 'No requests yet — scanning...' : 'Go online to receive requests'}</div>`; return; } el.innerHTML = ''; demands.forEach(d => { const secLeft = Math.max(0, Math.floor((d.created + d.ttl - now) / 1000)); const pct = Math.round((secLeft / 52) * 100); const urgent = secLeft < 15; const div = document.createElement('div'); div.className = `demand-card${d.ai ? ' ai-pick' : ''}${urgent ? ' urgent' : ''}`; div.innerHTML = `<div class="dc-top"><div><div class="dc-loc">${d.ai ? '🤖 AI-OPTIMIZED ' : '📍'}${d.name}</div><div class="dc-loc-sub">${d.area} · ${hav(driverLat, driverLng, d.lat, d.lng).toFixed(1)} km away</div></div><div><div class="dc-earn">₹${d.earn}</div><div class="dc-earn-sub">${d.pax} passenger${d.pax > 1 ? 's' : ''}</div></div></div><div class="dc-meta"><span class="tag ${d.ai ? 'tag-purple' : 'tag-teal'}">${d.ai ? '🤖 AI PICK • +₹' + d.aiData.net : 'Standard'}</span>${urgent ? '<span class="tag tag-red">⏳ EXPIRING</span>' : ''}<span class="tag tag-gray">⏱ ${secLeft}s</span></div><div class="dc-bar-wrap"><div class="dc-bar${urgent ? ' urgent' : ''}" style="width:${pct}%"></div></div><div class="dc-actions">${d.ai ? `<button class="btn btn-purple" data-ai="${d.id}">🤖 ACCEPT REROUTE +${d.aiData.net}₹</button>` : `<button class="btn btn-teal" data-acc="${d.id}">✅ Accept Ride</button>`}<button class="btn btn-ghost" data-ign="${d.id}">Ignore</button></div>`; el.appendChild(div); div.querySelector('[data-ai]')?.addEventListener('click', () => openModal(d)); div.querySelector('[data-acc]')?.addEventListener('click', () => accept(d, false)); div.querySelector('[data-ign]')?.addEventListener('click', () => { demands = demands.filter(x => x.id !== d.id); renderDemands(); toast('Request ignored', 'info'); }); }); }
+        function openModal(d) { pendingModal = d; document.getElementById('modalSubtitle').textContent = `${d.name} · ${d.pax} pax · extra +${d.aiData.mins}min`; document.getElementById('modalStats').innerHTML = `<div class="mstat"><div class="mstat-val" style="color:var(--green)">+₹${d.aiData.net}</div><div class="mstat-label">Net gain</div></div><div class="mstat"><div class="mstat-val" style="color:var(--amber)">+${d.aiData.mins}m</div><div class="mstat-label">Detour time</div></div><div class="mstat"><div class="mstat-val">${d.aiData.detour}km</div><div class="mstat-label">Extra km</div></div>`; document.getElementById('modalNote').innerHTML = `⚡ AI confidence: HIGH · Detour stays efficient. Revenue ₹${d.aiData.revenue} covers fuel+profit.`; document.getElementById('aiModal').classList.add('open'); }
+        function confirmReroute() { closeModal(); accept(pendingModal, true); }
+        function closeModal() { document.getElementById('aiModal').classList.remove('open'); pendingModal = null; }
+        function accept(d, isAi) { if (activeRide) { toast('Finish current ride first', 'error'); return; } demands = demands.filter(x => x.id !== d.id); renderDemands(); earnings += d.earn; trips++; if (isAi) aiReroutes++; updateStats(); const etaMin = isAi ? Math.ceil(parseFloat(d.aiData?.mins || 4)) : Math.max(3, Math.ceil(hav(driverLat, driverLng, d.lat, d.lng) / 0.45)); activeRide = { ...d, isAi, etaMin, startTime: Date.now(), completed: false }; if (rideInterval) clearInterval(rideInterval); if (rideProgInterval) clearInterval(rideProgInterval); renderActiveRide(); if (pickupMarker) map.removeLayer(pickupMarker); if (routeLine) map.removeLayer(routeLine); pickupMarker = L.marker([d.lat, d.lng], { icon: L.divIcon({ html: `<div style="width:20px;height:20px;background:${isAi ? '#a78bfa' : '#00d4b4'};border-radius:50%;border:2px solid white;box-shadow:0 0 10px ${isAi ? '#a78bfa' : '#00d4b4'}"></div>`, iconSize: [20, 20], iconAnchor: [10, 10] }) }).addTo(map).bindPopup('Pickup: ' + d.name); routeLine = L.polyline([[driverLat, driverLng], [d.lat, d.lng]], { color: isAi ? '#a78bfa' : '#00d4b4', weight: 3, dashArray: '6,6', opacity: .9 }).addTo(map); map.fitBounds(routeLine.getBounds(), { padding: [40, 40] }); toast(isAi ? '🤖 AI Reroute accepted — extra earnings guaranteed' : 'Ride accepted, heading to pickup', 'success'); }
+        function renderActiveRide() { if (!activeRide) return; const isAi = activeRide.isAi; const el = document.getElementById('activeRideContent'); el.innerHTML = `<div class="active-ride"><div class="ar-header"><div class="ar-title">${activeRide.name}</div><div class="ar-status">● LIVE</div></div><div class="ar-grid"><div class="ar-cell"><span>Area</span><strong>${activeRide.area}</strong></div><div class="ar-cell"><span>Passengers</span><strong>${activeRide.pax}</strong></div><div class="ar-cell"><span>Pickup ETA</span><strong style="color:var(--teal)" id="etaCountdown">${activeRide.etaMin} min</strong></div><div class="ar-cell"><span>Earning</span><strong style="color:var(--amber)">₹${activeRide.earn}</strong></div></div>${isAi ? `<div class="ar-detour-badge"><span>🤖 AI SMART REROUTE ACTIVE</span><strong>+₹${activeRide.aiData?.net || '32'} net extra</strong></div>` : ''}<div class="ride-timer-large"><div><span>⏱️ ELAPSED</span><div class="timer-value" id="rideElapsed">0:00</div></div><div><span>🕒 ETA REMAINING</span><div class="timer-value" id="rideRemaining">${activeRide.etaMin}:00</div></div></div><div class="progress-wrap"><div class="progress-bar" id="rideProgBar" style="width:0%"></div></div><button class="btn btn-green" style="width:100%;padding:12px" onclick="completeRide()">🏁 COMPLETE RIDE — Collect Payment</button></div>`; startRideTimers(); }
+        function startRideTimers() { if (!activeRide) return; const startMs = activeRide.startTime; const totalSec = activeRide.etaMin * 60; let elapsedSec = 0; rideInterval = setInterval(() => { if (!activeRide) { clearInterval(rideInterval); return; } elapsedSec = Math.floor((Date.now() - startMs) / 1000); const remaining = Math.max(0, totalSec - elapsedSec); const minsRem = Math.floor(remaining / 60); const secsRem = remaining % 60; document.getElementById('rideRemaining') && (document.getElementById('rideRemaining').innerHTML = `${minsRem}:${secsRem < 10 ? '0' + secsRem : secsRem}`); document.getElementById('etaCountdown') && (document.getElementById('etaCountdown').innerHTML = `${minsRem} min`); const minsElap = Math.floor(elapsedSec / 60); const secsElap = elapsedSec % 60; document.getElementById('rideElapsed') && (document.getElementById('rideElapsed').innerHTML = `${minsElap}:${secsElap < 10 ? '0' + secsElap : secsElap}`); const progPct = Math.min(100, Math.floor((elapsedSec / totalSec) * 100)); document.getElementById('rideProgBar') && (document.getElementById('rideProgBar').style.width = progPct + '%'); }, 1000); }
+        function completeRide() { if (!activeRide) return; if (rideInterval) clearInterval(rideInterval); toast(`✅ Ride complete! +₹${activeRide.earn} earned`, 'success'); activeRide = null; document.getElementById('rideStatusBadge').textContent = 'Idle'; document.getElementById('activeRideContent').innerHTML = `<div class="empty-state"><div class="empty-icon">🚖</div><div>No active ride</div><div style="font-size:.75rem">Accept a request to start</div></div>`; if (pickupMarker) { map.removeLayer(pickupMarker); pickupMarker = null } if (routeLine) { map.removeLayer(routeLine); routeLine = null } }
+        function updateStats() { document.getElementById('totalEarnings').textContent = '₹' + earnings; document.getElementById('tripCount').textContent = trips; document.getElementById('avgTrip').textContent = trips ? '₹' + Math.round(earnings / trips) : '₹0'; document.getElementById('aiCount').textContent = aiReroutes; document.getElementById('tripSub').innerHTML = trips >= 12 ? '✅ Goal reached!' : 'Goal: ' + trips + '/12 trips'; HOURLY_DATA[HOURLY_DATA.length - 1] = earnings; renderSparkline(); }
+        function renderSparkline() { const el = document.getElementById('sparkline'); const data = [...HOURLY_DATA, earnings]; const max = Math.max(...data, 1); el.innerHTML = data.slice(-8).map((v, i, arr) => { const h = Math.max(5, Math.round((v / max) * 100)); const hl = i === arr.length - 1; return `<div class="spark-bar${hl ? ' highlight' : ''}" style="height:${h}%"></div>`; }).join(''); }
+        function renderSurge() { const el = document.getElementById('surgeZones'); let maxMult = 0; el.innerHTML = SURGE_ZONES.map(z => { const mult = Math.max(1.0, z.base + (Math.random() - .3) * 0.5); if (mult > maxMult) maxMult = mult; const pct = Math.min(100, Math.round(((mult - 1) / 1.6) * 100)); const cls = mult > 1.8 ? 'hot' : mult > 1.3 ? 'warm' : 'cool'; const col = mult > 1.8 ? 'var(--red)' : mult > 1.3 ? 'var(--amber)' : 'var(--teal)'; return `<div class="surge-row"><div class="surge-name">${z.name}</div><div class="surge-track"><div class="surge-fill" style="width:${pct}%;background:${col}"></div></div><div class="surge-mult ${cls}">${mult.toFixed(1)}×</div></div>`; }).join(''); const lbl = document.getElementById('surgeLabel'); lbl.textContent = maxMult > 1.8 ? '🔥 High Surge' : maxMult > 1.4 ? '⚡ Surge' : 'Normal'; }
+        function renderWeather() { const w = WEATHER_STATES[Math.floor(Math.random() * WEATHER_STATES.length)]; document.getElementById('wxIcon').textContent = w.icon; document.getElementById('wxTemp').textContent = w.temp + '°C'; document.getElementById('wxDesc').textContent = w.desc; document.getElementById('wxHum').textContent = w.hum + '%'; document.getElementById('wxWind').textContent = w.wind + ' km/h'; }
+        function renderInsight() { document.getElementById('insightContainer').innerHTML = `<div class="insight-card"><div class="insight-hd" style="display:flex;gap:6px;margin-bottom:8px;color:var(--purple)">🧠 AI Coach</div><div class="insight-text">${AI_INSIGHTS[Math.floor(Math.random() * AI_INSIGHTS.length)]}</div><div class="insight-action" style="margin-top:10px;font-size:.7rem;color:var(--teal);cursor:pointer" onclick="toast('Insight marked','info')">Got it, navigate ↗</div></div>`; }
+        function toggleOnline() { online = !online; const p = document.getElementById('statusPill'); const t = document.getElementById('statusText'); p.className = 'status-pill ' + (online ? 'online' : 'offline'); t.textContent = online ? 'Online' : 'Offline'; if (online) { demandTimer = setInterval(makeDemand, 7500); makeDemand(); setTimeout(makeDemand, 2000); } else { clearInterval(demandTimer); demands = []; renderDemands(); if (activeRide) completeRide(); } toast(online ? 'You\'re online — AI reroutes active' : 'Went offline', 'info'); }
+        function toast(msg, type = 'info') { const s = document.getElementById('toastStack'); const d = document.createElement('div'); d.className = `toast ${type}`; d.textContent = msg; s.appendChild(d); setTimeout(() => d.remove(), 3200); }
+        function updateRouteEta() { const dist = hav(driverLat, driverLng, DEST.lat, DEST.lng); document.getElementById('routeDist').textContent = dist.toFixed(1) + ' km'; const mins = Math.round(dist / 0.42); document.getElementById('routeEta').textContent = mins + ' min'; }
+        function initMap() { map = L.map('liveMap', { zoomControl: false, attributionControl: false }).setView([driverLat, driverLng], 13); L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 19 }).addTo(map); driverMarker = L.marker([driverLat, driverLng], { icon: L.divIcon({ html: `<div style="width:28px;height:28px;background:#22c87a;border-radius:50%;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:13px;box-shadow:0 0 12px rgba(34,200,122,0.6)">🚗</div>`, iconSize: [28, 28], iconAnchor: [14, 14] }) }).addTo(map); setInterval(() => { if (!online) return; fakeSpeed = Math.round((0.4 + Math.random() * 0.5) * 100); driverLat += (Math.random() - .5) * 0.0005; driverLng += (Math.random() - .5) * 0.0005; driverMarker.setLatLng([driverLat, driverLng]); document.getElementById('speedVal').textContent = fakeSpeed + ' km/h'; }, 3800); }
+        setInterval(updateRouteEta, 5000); initMap(); renderSparkline(); renderSurge(); renderWeather(); renderInsight(); setInterval(() => { renderSurge(); document.getElementById('surgeTime').textContent = 'Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }, 30000); setInterval(renderInsight, 48000); let demandTimer = setInterval(makeDemand, 8000); setTimeout(() => { makeDemand(); setTimeout(makeDemand, 2000); }, 600);
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,1468 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>RouteIQ – Book a Ride</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+        href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap"
+        rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"
+        crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        :root {
+            color-scheme: dark;
+            --bg: #0a0a0f;
+            --surface: #13131a;
+            --surface-strong: #1a1a24;
+            --border: rgba(255, 255, 255, 0.08);
+            --text: #f0f0f5;
+            --muted: rgba(240, 240, 245, 0.5);
+            --primary: #22d3ee;
+            --primary-soft: rgba(34, 211, 238, 0.15);
+            --accent: #f97316;
+            --danger: #ef4444;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --shadow: 0 24px 80px rgba(0, 0, 0, 0.4);
+            --radius: 20px;
+            font-family: 'DM Sans', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            min-height: 100%;
+            background: var(--bg);
+            color: var(--text);
+            scroll-behavior: smooth;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        body {
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        body::before,
+        body::after {
+            content: '';
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(120px);
+            opacity: 0.1;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        body::before {
+            width: 600px;
+            height: 600px;
+            background: var(--primary);
+            top: -200px;
+            right: -200px;
+            animation: drift1 15s ease-in-out infinite alternate;
+        }
+
+        body::after {
+            width: 500px;
+            height: 500px;
+            background: var(--accent);
+            bottom: -150px;
+            left: -150px;
+            animation: drift2 18s ease-in-out infinite alternate;
+        }
+
+        @keyframes drift1 {
+            from {
+                transform: translate(0, 0) scale(1);
+            }
+
+            to {
+                transform: translate(-40px, 30px) scale(1.08);
+            }
+        }
+
+        @keyframes drift2 {
+            from {
+                transform: translate(0, 0) scale(1);
+            }
+
+            to {
+                transform: translate(40px, -30px) scale(1.1);
+            }
+        }
+
+        .grid-bg {
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 60px 60px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .page {
+            position: relative;
+            z-index: 1;
+            display: grid;
+            min-height: 100vh;
+            grid-template-rows: auto 1fr;
+            gap: 40px;
+            padding: 32px 24px 48px;
+        }
+
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 24px;
+            max-width: 1200px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 16px 24px;
+            background: rgba(19, 19, 26, 0.6);
+            backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            animation: slideDown 0.5s ease;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .brand {
+            display: inline-flex;
+            align-items: center;
+            gap: 14px;
+            font-family: 'Syne', sans-serif;
+            font-weight: 800;
+            letter-spacing: -0.05em;
+            font-size: 1.25rem;
+            text-decoration: none;
+            color: var(--text);
+        }
+
+        .brand-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            display: grid;
+            place-items: center;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+            color: #0a0a0f;
+            font-size: 1rem;
+        }
+
+        .topbar nav {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .pill {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 8px 14px;
+            font-size: 0.85rem;
+            color: var(--muted);
+            font-weight: 500;
+            transition: all 0.2s ease;
+            cursor: default;
+        }
+
+        .pill:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: var(--text);
+        }
+
+        .pill.highlight {
+            background: var(--primary-soft);
+            border-color: rgba(34, 211, 238, 0.3);
+            color: var(--primary);
+        }
+
+        .hero {
+            max-width: 1200px;
+            width: 100%;
+            margin: 0 auto;
+            display: grid;
+            gap: 32px;
+            grid-template-columns: 1.2fr 1fr;
+            align-items: start;
+        }
+
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            border-radius: var(--radius);
+            padding: 36px;
+            animation: fadeUp 0.6s ease 0.1s both;
+        }
+
+        @keyframes fadeUp {
+            from {
+                opacity: 0;
+                transform: translateY(24px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .panel h1 {
+            font-family: 'Syne', sans-serif;
+            font-size: clamp(2rem, 3vw, 2.75rem);
+            line-height: 1.1;
+            margin-bottom: 12px;
+            letter-spacing: -1px;
+        }
+
+        .panel h1 span {
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .panel>p {
+            color: var(--muted);
+            line-height: 1.7;
+            margin-bottom: 32px;
+            font-size: 0.95rem;
+        }
+
+        .ride-types {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 32px;
+        }
+
+        .ride-type {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 16px;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.02);
+            text-align: left;
+            color: var(--text);
+            font-family: 'DM Sans', sans-serif;
+            overflow: hidden;
+        }
+
+        .ride-type::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at top left, var(--primary-soft), transparent 70%);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .ride-type:hover {
+            border-color: rgba(34, 211, 238, 0.3);
+            transform: translateY(-2px);
+        }
+
+        .ride-type:hover::before {
+            opacity: 1;
+        }
+
+        .ride-type.selected {
+            border-color: var(--primary);
+            background: rgba(34, 211, 238, 0.1);
+            box-shadow: 0 0 0 1px var(--primary), 0 8px 32px rgba(34, 211, 238, 0.15);
+        }
+
+        .ride-type.selected::before {
+            opacity: 1;
+        }
+
+        .ride-type .icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 14px;
+            display: grid;
+            place-items: center;
+            background: rgba(34, 211, 238, 0.12);
+            color: var(--primary);
+            font-size: 1.1rem;
+            flex-shrink: 0;
+            position: relative;
+            z-index: 1;
+        }
+
+        .ride-type.selected .icon {
+            background: var(--primary);
+            color: #0a0a0f;
+        }
+
+        .ride-type .info {
+            position: relative;
+            z-index: 1;
+            flex: 1;
+        }
+
+        .ride-type strong {
+            display: block;
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-bottom: 2px;
+        }
+
+        .ride-type .rate {
+            color: var(--muted);
+            font-size: 0.8rem;
+        }
+
+        .ride-type .check-mark {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--primary);
+            color: #0a0a0f;
+            display: grid;
+            place-items: center;
+            font-size: 10px;
+            opacity: 0;
+            transform: scale(0.5);
+            transition: all 0.2s ease;
+            z-index: 2;
+        }
+
+        .ride-type.selected .check-mark {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .form-grid {
+            display: grid;
+            gap: 20px;
+        }
+
+        .form-group {
+            display: grid;
+            gap: 8px;
+        }
+
+        label {
+            font-size: 0.85rem;
+            color: var(--muted);
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .input-wrapper {
+            position: relative;
+        }
+
+        .input-wrapper i {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--muted);
+            font-size: 0.9rem;
+            transition: color 0.2s ease;
+            z-index: 1;
+        }
+
+        input {
+            width: 100%;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text);
+            padding: 16px 18px 16px 44px;
+            font-size: 0.95rem;
+            font-family: 'DM Sans', sans-serif;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        input::placeholder {
+            color: rgba(240, 240, 245, 0.25);
+        }
+
+        input:focus {
+            border-color: var(--primary);
+            background: rgba(255, 255, 255, 0.05);
+            box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.08);
+        }
+
+        .input-wrapper:focus-within i {
+            color: var(--primary);
+        }
+
+        .input-valid {
+            border-color: var(--success) !important;
+        }
+
+        .location-suggestions {
+            position: absolute;
+            top: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            background: var(--surface-strong);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            max-height: 220px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+        }
+
+        .location-suggestions.active {
+            display: block;
+        }
+
+        .suggestion-item {
+            padding: 12px 16px;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.9rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .suggestion-item:last-child {
+            border-bottom: none;
+        }
+
+        .suggestion-item:hover {
+            background: rgba(34, 211, 238, 0.1);
+        }
+
+        .suggestion-item i {
+            color: var(--primary);
+            flex-shrink: 0;
+        }
+
+        .swap-btn {
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: var(--surface-strong);
+            border: 1px solid var(--border);
+            color: var(--primary);
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            font-size: 0.8rem;
+            transition: all 0.2s ease;
+            z-index: 2;
+        }
+
+        .swap-btn:hover {
+            background: var(--primary);
+            color: #0a0a0f;
+            border-color: var(--primary);
+        }
+
+        .validation-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.75rem;
+            padding: 4px 8px;
+            border-radius: 6px;
+            margin-top: 4px;
+        }
+
+        .validation-badge.valid {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--success);
+        }
+
+        .validation-badge.invalid {
+            background: rgba(239, 68, 68, 0.15);
+            color: var(--danger);
+        }
+
+        .summary-card {
+            display: grid;
+            gap: 16px;
+            padding: 24px;
+            border-radius: 18px;
+            background: rgba(34, 211, 238, 0.05);
+            border: 1px solid rgba(34, 211, 238, 0.15);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .summary-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(34, 211, 238, 0.08), transparent);
+            pointer-events: none;
+        }
+
+        .summary-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            color: var(--muted);
+            font-size: 0.9rem;
+            position: relative;
+            z-index: 1;
+        }
+
+        .summary-item strong {
+            color: var(--text);
+            font-weight: 600;
+            font-size: 1rem;
+        }
+
+        .summary-item.total {
+            padding-top: 16px;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            font-size: 1.1rem;
+            font-weight: 600;
+        }
+
+        .summary-item.total strong {
+            font-size: 1.3rem;
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .route-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            background: rgba(245, 158, 11, 0.15);
+            color: var(--warning);
+        }
+
+        .route-status.ready {
+            background: rgba(16, 185, 129, 0.15);
+            color: var(--success);
+        }
+
+        .btn-primary {
+            border: none;
+            width: 100%;
+            padding: 18px 24px;
+            border-radius: 16px;
+            font-size: 1rem;
+            font-weight: 700;
+            color: #0a0a0f;
+            background: linear-gradient(135deg, var(--primary), #06b6d4);
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 8px 32px rgba(34, 211, 238, 0.25);
+            font-family: 'Syne', sans-serif;
+            letter-spacing: 0.3px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn-primary::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, transparent, rgba(255, 255, 255, 0.2));
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 40px rgba(34, 211, 238, 0.35);
+        }
+
+        .btn-primary:hover::after {
+            opacity: 1;
+        }
+
+        .btn-primary:active {
+            transform: translateY(0);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .map-panel {
+            animation: fadeUp 0.6s ease 0.2s both;
+            display: grid;
+            gap: 24px;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        .map-preview {
+            min-height: 480px;
+            border-radius: var(--radius);
+            overflow: hidden;
+            position: relative;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+            background: #1a1a24;
+        }
+
+        .map-labels {
+            position: absolute;
+            inset: auto 20px 20px 20px;
+            display: grid;
+            gap: 12px;
+            z-index: 1000;
+            pointer-events: none;
+        }
+
+        .map-label {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.9rem;
+            color: var(--text);
+            padding: 14px 18px;
+            border-radius: 16px;
+            backdrop-filter: blur(20px);
+            background: rgba(19, 19, 26, 0.95);
+            border: 1px solid var(--border);
+            transition: all 0.3s ease;
+            animation: slideIn 0.5s ease both;
+        }
+
+        .map-label:nth-child(1) {
+            animation-delay: 0.3s;
+        }
+
+        .map-label:nth-child(2) {
+            animation-delay: 0.5s;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .map-label .dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+
+        .map-label .dot.pickup {
+            background: var(--primary);
+            box-shadow: 0 0 0 6px rgba(34, 211, 238, 0.2);
+            animation: pulse 2s infinite;
+        }
+
+        .map-label .dot.dropoff {
+            background: var(--accent);
+            box-shadow: 0 0 0 6px rgba(249, 115, 22, 0.2);
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                box-shadow: 0 0 0 6px rgba(34, 211, 238, 0.2);
+            }
+
+            50% {
+                box-shadow: 0 0 0 12px rgba(34, 211, 238, 0.1);
+            }
+        }
+
+        .map-actions {
+            display: grid;
+            gap: 12px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            box-shadow: var(--shadow);
+        }
+
+        .map-action-btn {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px 18px;
+            background: rgba(255, 255, 255, 0.02);
+            color: var(--text);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-family: 'DM Sans', sans-serif;
+            font-size: 0.9rem;
+        }
+
+        .map-action-btn:hover {
+            background: rgba(255, 255, 255, 0.06);
+            border-color: rgba(255, 255, 255, 0.15);
+        }
+
+        .map-action-btn i {
+            color: var(--primary);
+            font-size: 1.1rem;
+            width: 20px;
+            text-align: center;
+        }
+
+        .notification {
+            position: fixed;
+            top: 24px;
+            right: 24px;
+            z-index: 10000;
+            animation: slideInRight 0.4s ease;
+        }
+
+        @keyframes slideInRight {
+            from {
+                opacity: 0;
+                transform: translateX(100px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .toast {
+            background: var(--surface-strong);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(20px);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 0.9rem;
+        }
+
+        .toast.success {
+            border-color: var(--success);
+        }
+
+        .toast.error {
+            border-color: var(--danger);
+        }
+
+        .toast.warning {
+            border-color: var(--warning);
+        }
+
+        @media (max-width: 1024px) {
+            .hero {
+                grid-template-columns: 1fr;
+            }
+
+            .map-preview {
+                min-height: 350px;
+            }
+        }
+
+        @media (max-width: 640px) {
+            .page {
+                padding: 16px 12px 32px;
+                gap: 24px;
+            }
+
+            .topbar {
+                flex-direction: column;
+                align-items: flex-start;
+                padding: 14px 18px;
+            }
+
+            .topbar nav {
+                width: 100%;
+                gap: 8px;
+            }
+
+            .pill {
+                font-size: 0.75rem;
+                padding: 6px 10px;
+            }
+
+            .panel {
+                padding: 24px;
+            }
+
+            .ride-types {
+                grid-template-columns: 1fr;
+            }
+
+            .map-labels {
+                inset: auto 12px 12px 12px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="grid-bg"></div>
+    <div class="notification" id="notification" style="display: none;"></div>
+
+    <div class="page">
+        <header class="topbar">
+            <a class="brand" href="#">
+                <span class="brand-icon"><i class="fas fa-route"></i></span>
+                RouteIQ
+            </a>
+            <nav>
+                <span class="pill highlight"><i class="fas fa-shield-alt"></i> Safe Rides</span>
+                <span class="pill"><i class="fas fa-bolt"></i> Fast Arrival</span>
+                <span class="pill"><i class="fas fa-headset"></i> 24/7 Support</span>
+            </nav>
+        </header>
+
+        <main class="hero">
+            <section class="panel">
+                <h1>Book your <span>ride</span> in seconds</h1>
+                <p>Choose your ride type, enter real pickup and dropoff locations, and get instant fare estimates with
+                    real-time driver matching.</p>
+
+                <div class="ride-types" id="rideTypes">
+                    <button type="button" class="ride-type selected" data-type="mini">
+                        <span class="check-mark"><i class="fas fa-check"></i></span>
+                        <span class="icon"><i class="fas fa-shuttle-van"></i></span>
+                        <span class="info"><strong>Mini</strong><span class="rate">₹10/km · Budget</span></span>
+                    </button>
+                    <button type="button" class="ride-type" data-type="sedan">
+                        <span class="check-mark"><i class="fas fa-check"></i></span>
+                        <span class="icon"><i class="fas fa-car-side"></i></span>
+                        <span class="info"><strong>Sedan</strong><span class="rate">₹15/km · Comfort</span></span>
+                    </button>
+                    <button type="button" class="ride-type" data-type="suv">
+                        <span class="check-mark"><i class="fas fa-check"></i></span>
+                        <span class="icon"><i class="fas fa-truck"></i></span>
+                        <span class="info"><strong>SUV</strong><span class="rate">₹20/km · Spacious</span></span>
+                    </button>
+                    <button type="button" class="ride-type" data-type="luxury">
+                        <span class="check-mark"><i class="fas fa-check"></i></span>
+                        <span class="icon"><i class="fas fa-crown"></i></span>
+                        <span class="info"><strong>Luxury</strong><span class="rate">₹30/km · Premium</span></span>
+                    </button>
+                </div>
+
+                <form id="bookingForm" class="form-grid">
+                    <div class="form-group">
+                        <label for="pickupLocation">Pickup Location</label>
+                        <div class="input-wrapper">
+                            <i class="fas fa-map-marker-alt"></i>
+                            <input id="pickupLocation" type="text" placeholder="Start typing pickup address..." required
+                                autocomplete="off" />
+                            <div class="location-suggestions" id="pickupSuggestions"></div>
+                        </div>
+                        <div id="pickupValidation"></div>
+                    </div>
+                    <div class="form-group">
+                        <label for="dropoffLocation">Dropoff Location</label>
+                        <div class="input-wrapper">
+                            <i class="fas fa-flag-checkered"></i>
+                            <input id="dropoffLocation" type="text" placeholder="Start typing destination..." required
+                                autocomplete="off" />
+                            <button type="button" class="swap-btn" id="swapBtn" title="Swap locations">
+                                <i class="fas fa-arrow-up"></i>
+                            </button>
+                            <div class="location-suggestions" id="dropoffSuggestions"></div>
+                        </div>
+                        <div id="dropoffValidation"></div>
+                    </div>
+
+                    <div class="route-status" id="routeStatus">
+                        <i class="fas fa-info-circle"></i> Enter both real locations to calculate route
+                    </div>
+
+                    <div class="summary-card">
+                        <div class="summary-item">
+                            <span><i class="fas fa-car"></i> Selected ride</span>
+                            <strong id="selectedRide">Mini</strong>
+                        </div>
+                        <div class="summary-item">
+                            <span><i class="fas fa-road"></i> Route distance</span>
+                            <strong id="estimatedDistance">-- km</strong>
+                        </div>
+                        <div class="summary-item">
+                            <span><i class="fas fa-clock"></i> Est. duration</span>
+                            <strong id="estimatedDuration">-- min</strong>
+                        </div>
+                        <div class="summary-item total">
+                            <span>Estimated fare</span>
+                            <strong id="estimatedFare">₹--</strong>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-primary" id="submitBtn" disabled>
+                        <i class="fas fa-taxi"></i> Confirm Booking
+                    </button>
+                </form>
+            </section>
+
+            <aside class="map-panel">
+                <div class="map-preview">
+                    <div id="map"></div>
+                    <div class="map-labels">
+                        <div class="map-label" id="pickupLabel">
+                            <span class="dot pickup"></span>
+                            <span>📍 Pickup: <strong id="pickupDisplay">Enter your address</strong></span>
+                        </div>
+                        <div class="map-label" id="dropoffLabel">
+                            <span class="dot dropoff"></span>
+                            <span>🏁 Dropoff: <strong id="dropoffDisplay">Choose destination</strong></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="map-actions">
+                    <button class="map-action-btn" id="etaBtn">
+                        <i class="fas fa-clock"></i>
+                        <span>Est. travel time: <strong>-- min</strong></span>
+                    </button>
+                    <button class="map-action-btn" id="distanceBtn">
+                        <i class="fas fa-route"></i>
+                        <span>Route distance: <strong>-- km</strong></span>
+                    </button>
+                    <button class="map-action-btn" id="shareRideBtn">
+                        <i class="fas fa-share-alt"></i>
+                        <span>Share ride details</span>
+                    </button>
+                </div>
+            </aside>
+        </main>
+    </div>
+     <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyDA21Mew2OP8c6jd5i7qPUKs7d4bkFnQh4",
+            authDomain: "routeiq-9e8ff.firebaseapp.com",
+            databaseURL: "https://routeiq-9e8ff-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "routeiq-9e8ff",
+            storageBucket: "routeiq-9e8ff.firebasestorage.app",
+            messagingSenderId: "734237235793",
+            appId: "1:734237235793:web:cded28095a96da250df670"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+
+        window.db = db;
+        window.firebaseRef = ref;
+        window.firebaseSet = set;
+        window.firebaseOnValue = onValue;
+
+        console.log('✅ Firebase module loaded');
+    </script>
+    
+    <script>
+        // ============ MAP INITIALIZATION ============
+        const NOMINATIM_API = 'https://nominatim.openstreetmap.org';
+        const OSRM_API = 'https://router.project-osrm.org';
+
+        let map;
+        let pickupMarker = null;
+        let dropoffMarker = null;
+        let routeLine = null;
+        let pickupCoords = null;
+        let dropoffCoords = null;
+        let routeDistance = 0;
+        let routeDuration = 0;
+        let suggestionTimeout = null;
+
+        const rates = { mini: 10, sedan: 15, suv: 20, luxury: 30 };
+        const vehicleNames = { mini: 'Mini', sedan: 'Sedan', suv: 'SUV', luxury: 'Luxury' };
+        let selectedType = 'mini';
+
+        function initMap() {
+            map = L.map('map', {
+                zoomControl: true,
+                attributionControl: true
+            }).setView([20.5937, 78.9629], 5);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+                maxZoom: 19
+            }).addTo(map);
+
+            setTimeout(() => map.invalidateSize(), 200);
+        }
+
+        function createPickupIcon() {
+            return L.divIcon({
+                className: 'custom-marker',
+                html: '<div style="background: #22d3ee; width: 18px; height: 18px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 20px rgba(34,211,238,0.6);"></div>',
+                iconSize: [18, 18],
+                iconAnchor: [9, 9]
+            });
+        }
+
+        function createDropoffIcon() {
+            return L.divIcon({
+                className: 'custom-marker',
+                html: '<div style="background: #f97316; width: 18px; height: 18px; border-radius: 50%; border: 3px solid white; box-shadow: 0 0 20px rgba(249,115,22,0.6);"></div>',
+                iconSize: [18, 18],
+                iconAnchor: [9, 9]
+            });
+        }
+
+        async function searchLocations(query) {
+            if (!query || query.length < 3) return [];
+            try {
+                const response = await fetch(
+                    `${NOMINATIM_API}/search?format=json&q=${encodeURIComponent(query)}&limit=5&addressdetails=1`,
+                    { headers: { 'User-Agent': 'RouteIQ/1.0' } }
+                );
+                return await response.json();
+            } catch (error) {
+                console.error('Search error:', error);
+                return [];
+            }
+        }
+
+        function showSuggestions(suggestions, containerId, type) {
+            const container = document.getElementById(containerId);
+            if (!suggestions || suggestions.length === 0) {
+                container.classList.remove('active');
+                return;
+            }
+
+            container.innerHTML = '';
+            suggestions.forEach((s) => {
+                const div = document.createElement('div');
+                div.className = 'suggestion-item';
+                div.innerHTML = `
+                    <i class="fas fa-map-marker-alt"></i>
+                    <div>
+                        <div style="font-weight: 500;">${s.display_name.split(',')[0]}</div>
+                        <div style="font-size: 0.75rem; color: var(--muted);">${s.display_name.split(',').slice(1, 3).join(',')}</div>
+                    </div>
+                `;
+                div.addEventListener('click', () => {
+                    selectLocation(s.lat, s.lon, s.display_name, type);
+                });
+                container.appendChild(div);
+            });
+            container.classList.add('active');
+        }
+
+        function selectLocation(lat, lon, displayName, type) {
+            const inputId = type === 'pickup' ? 'pickupLocation' : 'dropoffLocation';
+            const suggestionsId = type === 'pickup' ? 'pickupSuggestions' : 'dropoffSuggestions';
+
+            document.getElementById(inputId).value = displayName;
+            document.getElementById(suggestionsId).classList.remove('active');
+
+            const coords = { lat: parseFloat(lat), lon: parseFloat(lon), display_name: displayName };
+
+            if (type === 'pickup') {
+                pickupCoords = coords;
+                updatePickupMarker();
+            } else {
+                dropoffCoords = coords;
+                updateDropoffMarker();
+            }
+
+            if (pickupCoords && dropoffCoords) {
+                calculateRoute();
+            } else if (pickupCoords || dropoffCoords) {
+                const c = pickupCoords || dropoffCoords;
+                map.setView([c.lat, c.lon], 15);
+            }
+
+            showNotification(`📍 ${type === 'pickup' ? 'Pickup' : 'Dropoff'} location set!`, 'success');
+        }
+
+        function updatePickupMarker() {
+            if (pickupMarker) map.removeLayer(pickupMarker);
+            if (!pickupCoords) return;
+
+            pickupMarker = L.marker([pickupCoords.lat, pickupCoords.lon], { icon: createPickupIcon() })
+                .addTo(map)
+                .bindPopup(`<b>🟢 Pickup</b><br>${pickupCoords.display_name.split(',')[0]}`)
+                .openPopup();
+
+            const shortName = pickupCoords.display_name.split(',')[0];
+            document.getElementById('pickupDisplay').textContent = shortName.length > 30 ? shortName.substring(0, 30) + '...' : shortName;
+        }
+
+        function updateDropoffMarker() {
+            if (dropoffMarker) map.removeLayer(dropoffMarker);
+            if (!dropoffCoords) return;
+
+            dropoffMarker = L.marker([dropoffCoords.lat, dropoffCoords.lon], { icon: createDropoffIcon() })
+                .addTo(map)
+                .bindPopup(`<b>🔴 Dropoff</b><br>${dropoffCoords.display_name.split(',')[0]}`)
+                .openPopup();
+
+            const shortName = dropoffCoords.display_name.split(',')[0];
+            document.getElementById('dropoffDisplay').textContent = shortName.length > 30 ? shortName.substring(0, 30) + '...' : shortName;
+        }
+
+        async function calculateRoute() {
+            if (!pickupCoords || !dropoffCoords) return;
+
+            if (routeLine) map.removeLayer(routeLine);
+
+            try {
+                const url = `${OSRM_API}/route/v1/driving/${pickupCoords.lon},${pickupCoords.lat};${dropoffCoords.lon},${dropoffCoords.lat}?overview=full&geometries=geojson`;
+                const response = await fetch(url);
+                const data = await response.json();
+
+                if (data.routes && data.routes.length > 0) {
+                    const route = data.routes[0];
+                    const coordinates = route.geometry.coordinates.map(c => [c[1], c[0]]);
+
+                    routeLine = L.polyline(coordinates, {
+                        color: '#22d3ee',
+                        weight: 4,
+                        opacity: 0.7,
+                        dashArray: '10, 10'
+                    }).addTo(map);
+
+                    routeDistance = route.distance / 1000;
+                    routeDuration = Math.round(route.duration / 60);
+
+                    updateUIWithRoute();
+                    fitBothMarkers();
+                    showNotification('✅ Route calculated successfully!', 'success');
+                }
+            } catch (error) {
+                console.error('Routing error:', error);
+                routeLine = L.polyline(
+                    [[pickupCoords.lat, pickupCoords.lon], [dropoffCoords.lat, dropoffCoords.lon]],
+                    { color: '#f59e0b', weight: 3, opacity: 0.5, dashArray: '5, 5' }
+                ).addTo(map);
+
+                routeDistance = straightDistance(
+                    pickupCoords.lat, pickupCoords.lon,
+                    dropoffCoords.lat, dropoffCoords.lon
+                );
+                routeDuration = Math.round((routeDistance / 30) * 60);
+
+                updateUIWithRoute();
+                fitBothMarkers();
+                showNotification('⚠️ Using estimated straight-line distance', 'warning');
+            }
+        }
+
+        function straightDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function updateUIWithRoute() {
+            document.getElementById('estimatedDistance').textContent = routeDistance.toFixed(1) + ' km';
+            document.getElementById('estimatedDuration').textContent = routeDuration + ' min';
+            document.getElementById('distanceBtn').querySelector('strong').textContent = routeDistance.toFixed(1) + ' km';
+            document.getElementById('etaBtn').querySelector('strong').textContent = routeDuration + ' min';
+
+            const fare = calculateFare(routeDistance, selectedType);
+            document.getElementById('estimatedFare').textContent = '₹' + fare;
+            document.getElementById('submitBtn').disabled = false;
+        }
+
+        function fitBothMarkers() {
+            if (pickupMarker && dropoffMarker) {
+                const group = new L.featureGroup([pickupMarker, dropoffMarker]);
+                map.fitBounds(group.getBounds().pad(0.2));
+            }
+        }
+
+        function resetRouteInfo() {
+            document.getElementById('estimatedDistance').textContent = '-- km';
+            document.getElementById('estimatedDuration').textContent = '-- min';
+            document.getElementById('estimatedFare').textContent = '₹--';
+            document.getElementById('distanceBtn').querySelector('strong').textContent = '-- km';
+            document.getElementById('etaBtn').querySelector('strong').textContent = '-- min';
+            document.getElementById('submitBtn').disabled = true;
+        }
+
+        function calculateFare(distance, type) {
+            return Math.round(60 + distance * rates[type]);
+        }
+
+        function showNotification(message, type = 'success') {
+            const notification = document.getElementById('notification');
+            const icons = {
+                success: 'check-circle',
+                error: 'exclamation-circle',
+                warning: 'exclamation-triangle'
+            };
+            notification.innerHTML = `
+                <div class="toast ${type}">
+                    <i class="fas fa-${icons[type] || 'info-circle'}"></i>
+                    ${message}
+                </div>`;
+            notification.style.display = 'block';
+            clearTimeout(notification._timeout);
+            notification._timeout = setTimeout(() => notification.style.display = 'none', 3000);
+        }
+
+        // Ride type selection
+        document.querySelectorAll('.ride-type').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.ride-type').forEach(b => b.classList.remove('selected'));
+                btn.classList.add('selected');
+                selectedType = btn.dataset.type;
+                document.getElementById('selectedRide').textContent = vehicleNames[selectedType];
+                if (routeDistance > 0) {
+                    document.getElementById('estimatedFare').textContent = '₹' + calculateFare(routeDistance, selectedType);
+                }
+                showNotification(`Selected ${vehicleNames[selectedType]} ride`, 'success');
+            });
+        });
+
+        // Input handlers
+        document.getElementById('pickupLocation').addEventListener('input', function () {
+            clearTimeout(suggestionTimeout);
+            const val = this.value.trim();
+            if (val.length >= 3) {
+                suggestionTimeout = setTimeout(async () => {
+                    const suggestions = await searchLocations(val);
+                    showSuggestions(suggestions, 'pickupSuggestions', 'pickup');
+                }, 400);
+            } else {
+                document.getElementById('pickupSuggestions').classList.remove('active');
+                if (val.length === 0) {
+                    pickupCoords = null;
+                    if (pickupMarker) { map.removeLayer(pickupMarker); pickupMarker = null; }
+                    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+                    document.getElementById('pickupDisplay').textContent = 'Enter your address';
+                    resetRouteInfo();
+                }
+            }
+        });
+
+        document.getElementById('dropoffLocation').addEventListener('input', function () {
+            clearTimeout(suggestionTimeout);
+            const val = this.value.trim();
+            if (val.length >= 3) {
+                suggestionTimeout = setTimeout(async () => {
+                    const suggestions = await searchLocations(val);
+                    showSuggestions(suggestions, 'dropoffSuggestions', 'dropoff');
+                }, 400);
+            } else {
+                document.getElementById('dropoffSuggestions').classList.remove('active');
+                if (val.length === 0) {
+                    dropoffCoords = null;
+                    if (dropoffMarker) { map.removeLayer(dropoffMarker); dropoffMarker = null; }
+                    if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+                    document.getElementById('dropoffDisplay').textContent = 'Choose destination';
+                    resetRouteInfo();
+                }
+            }
+        });
+
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.input-wrapper')) {
+                document.querySelectorAll('.location-suggestions').forEach(el => el.classList.remove('active'));
+            }
+        });
+
+        document.getElementById('swapBtn').addEventListener('click', () => {
+            const pickupInput = document.getElementById('pickupLocation');
+            const dropoffInput = document.getElementById('dropoffLocation');
+
+            [pickupInput.value, dropoffInput.value] = [dropoffInput.value, pickupInput.value];
+            [pickupCoords, dropoffCoords] = [dropoffCoords, pickupCoords];
+
+            updatePickupMarker();
+            updateDropoffMarker();
+            if (pickupCoords && dropoffCoords) calculateRoute();
+
+            const btn = document.getElementById('swapBtn');
+            btn.style.transform = 'translateY(-50%) rotate(180deg)';
+            setTimeout(() => btn.style.transform = 'translateY(-50%) rotate(0deg)', 300);
+        });
+
+        document.getElementById('shareRideBtn').addEventListener('click', () => {
+            if (!pickupCoords || !dropoffCoords) {
+                showNotification('Please set both locations first', 'warning');
+                return;
+            }
+            const shareText = `🚗 RouteIQ Ride\n📍 From: ${document.getElementById('pickupLocation').value}\n🏁 To: ${document.getElementById('dropoffLocation').value}\n📏 Distance: ${routeDistance.toFixed(1)} km\n⏱️ Duration: ${routeDuration} min\n💰 Fare: ₹${calculateFare(routeDistance, selectedType)}`;
+            if (navigator.share) {
+                navigator.share({ title: 'RouteIQ Ride', text: shareText }).catch(() => { });
+            } else {
+                navigator.clipboard.writeText(shareText).then(() => showNotification('Copied to clipboard!', 'success'));
+            }
+        });
+
+        // ✅ CORRECTED: Form submission with Firebase integration
+        document.getElementById('bookingForm').addEventListener('submit', function (event) {
+            event.preventDefault();
+
+            if (!pickupCoords || !dropoffCoords) {
+                showNotification('Please select valid pickup and dropoff locations', 'error');
+                return;
+            }
+
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating your ride...';
+
+            const rideId = 'RIQ' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).substring(2, 7).toUpperCase();
+            const fare = calculateFare(routeDistance, selectedType);
+
+            const bookingDetails = {
+                pickup: document.getElementById('pickupLocation').value,
+                dropoff: document.getElementById('dropoffLocation').value,
+                pickupCoords: pickupCoords,
+                dropoffCoords: dropoffCoords,
+                distance: routeDistance.toFixed(1),
+                duration: routeDuration,
+                cabType: selectedType,
+                cabName: vehicleNames[selectedType],
+                fare: fare,
+                bookingId: rideId,
+                timestamp: new Date().toISOString(),
+                status: 'pending',
+                verified: false
+            };
+
+            // ✅ Save to Firebase rides table
+            if (window.db && window.firebaseRef && window.firebaseSet) {
+                try {
+                    const rideRef = window.firebaseRef(window.db, 'rides/' + rideId);
+                    window.firebaseSet(rideRef, {
+                        passengerName: "Passenger",
+                        pickup: bookingDetails.pickup,
+                        destination: bookingDetails.dropoff,
+                        fare: fare,
+                        vehicle: vehicleNames[selectedType],
+                        distance: routeDistance.toFixed(1),
+                        duration: routeDuration,
+                        status: "pending",
+                        verified: false,
+                        timestamp: bookingDetails.timestamp,
+                        pickupLat: pickupCoords.lat,
+                        pickupLng: pickupCoords.lon,
+                        dropoffLat: dropoffCoords.lat,
+                        dropoffLng: dropoffCoords.lon
+                    }).then(() => {
+                        console.log('✅ Ride saved to Firebase');
+                    }).catch(err => {
+                        console.log('Firebase save error:', err);
+                    });
+
+                    // ✅ CREATE DEMAND SIGNAL FOR DRIVER APP - THIS IS THE CORRECT PLACE
+                    const demandSignal = {
+                        rideId: rideId,
+                        stop: bookingDetails.pickup,
+                        lat: pickupCoords.lat,
+                        lng: pickupCoords.lon,
+                        destination: bookingDetails.dropoff,
+                        passengerCount: 1,
+                        fare: fare,
+                        status: "waiting",
+                        createdAt: Date.now(),
+                        expiresAt: Date.now() + 120000  // 2 minutes to accept
+                    };
+                    
+                    window.firebaseSet(window.firebaseRef(window.db, 'demandSignals/' + rideId), demandSignal)
+                        .then(() => {
+                            console.log('✅ Demand signal created for drivers', demandSignal);
+                        })
+                        .catch((err) => {
+                            console.error('❌ Failed to create demand signal:', err);
+                        });
+                } catch (error) {
+                    console.log('Firebase error:', error);
+                }
+            }
+
+            // Save locally and redirect to payment
+            sessionStorage.setItem('bookingDetails', JSON.stringify(bookingDetails));
+            console.log('✅ Booking saved to sessionStorage:', bookingDetails);
+
+            submitBtn.innerHTML = '<i class="fas fa-check"></i> Ride Created!';
+
+            // Redirect to confirm.html for payment
+            setTimeout(function () {
+                console.log('🔄 Redirecting to confirm.html...');
+                window.location.href = 'confirm.html';
+            }, 500);
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 's' && e.ctrlKey) {
+                e.preventDefault();
+                document.getElementById('swapBtn').click();
+            }
+        });
+
+        initMap();
+        console.log('✅ RouteIQ ready - Type 3+ characters to search real locations');
+    </script>
+</body>
+
+</html>
